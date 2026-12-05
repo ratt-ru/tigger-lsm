@@ -67,11 +67,11 @@ def load(filename, freq0=None, **kw):
         id = "Source_id"
     # look for format string and reference freq, and build up format dict
     for line in open(filename):
-        m = re.match("# Reference frequency .*?([0-9.eE+-]+)\s*Hz", line)
+        m = re.match(r"# Reference frequency .*?([0-9.eE+-]+)\s*Hz", line)
         if m:
             freq0 = kw['freq0'] = freq0 or float(m.group(1))
             log.debug('found reference frequency %g', freq0)
-        elif re.match("#(\s*[\w:]+\s+)+", line) and line.find(id if id else "Gaus_id") > 0:
+        elif re.match(r"#(\s*[\w:]+\s+)+", line) and line.find(id if id else "Gaus_id") > 0:
             log.debug('found format string %s', line)
             # map known fields to their ASCII equivalents, the rest copy as custom float attributes with
             # a "pybdsm_" prefix

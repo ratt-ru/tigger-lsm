@@ -174,7 +174,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
             custom_attrs = []
             for name, col in list(format.items()):
                 if name.startswith(":"):
-                    m = re.match("^:(bool|int|float|complex|str):([\w]+)$", name)
+                    m = re.match(r"^:(bool|int|float|complex|str):([\w]+)$", name)
                     if not m:
                         raise TypeError("invalid field specification '%s' in format string" % name)
                     custom_attrs.append((eval(m.group(1)), m.group(2), col))

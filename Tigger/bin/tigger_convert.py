@@ -325,7 +325,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
 
     def convert_coordinates(coords):
         """Converts a measures coordinate string into a ra,dec pair (radians at J2000)"""
-        match = re.match("^([\d.]+)(rad|deg|),([-]?[\d.]+)(rad|deg|)$", coords)
+        match = re.match(r"^([\d.]+)(rad|deg|),([-]?[\d.]+)(rad|deg|)$", coords)
         if match:
             ra = float(match.group(1))
             dec = float(match.group(3))
@@ -372,7 +372,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
     selections = []
     for selstr in (options.select or []):
         match = re.match("(?i)^([^=<>!.]+)(%s)([^dms]+)([dms])?" % "|".join(
-            [key.replace('.', '\.') for key in list(select_predicates.keys())]), selstr)
+            [key.replace('.', r'\.') for key in list(select_predicates.keys())]), selstr)
         if not match:
             parser.error("Malformed --select string '%s'." % selstr)
         try:

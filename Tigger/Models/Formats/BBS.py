@@ -97,7 +97,7 @@ class CatalogParser:
         fields = []
         self.separators = []
         while True:
-            match = re.match("(\w[\w:]*(=(fixed)?'[^']*')?)(([^\w]+)(\w.*))?$", format)
+            match = re.match(r"(\w[\w:]*(=(fixed)?'[^']*')?)(([^\w]+)(\w.*))?$", format)
             if not match:
                 break
             fields.append(match.group(1))
@@ -155,11 +155,11 @@ class CatalogParser:
         scale = 1
         if self.defines(field):
             fstr = getattr(catline, field, None)
-            match = re.match('([+-]?\s*\d+)[h:](\d+)[m:]([\d.]*)s?$', fstr)
+            match = re.match(r'([+-]?\s*\d+)[h:](\d+)[m:]([\d.]*)s?$', fstr)
             if match:
                 scale = 15
             else:
-                match = re.match('([+-]?\s*\d+).(\d+).(.*)$', fstr)
+                match = re.match(r'([+-]?\s*\d+).(\d+).(.*)$', fstr)
                 if not match:
                     raise ValueError("invalid direction '%s'" % fstr)
             d, m, s = match.groups()
@@ -214,7 +214,7 @@ def load(filename, freq0=None, center_on_brightest=False, **kw):
     ff = open(filename)
     # first line must be a format string: extract it
     line0 = ff.readline().strip()
-    match = re.match("#\s*\((.+)\)\s*=\s*format", line0)
+    match = re.match(r"#\s*\((.+)\)\s*=\s*format", line0)
     if not match:
         raise ValueError("line 1 is not a valid format specification")
     format_str = match.group(1)

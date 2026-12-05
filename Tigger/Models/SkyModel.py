@@ -423,7 +423,7 @@ class SkyModel(ModelItem):
         srclist0 = sorted(self.sources, key=lambda src: src.brightness(), reverse=True)
         all = {src.name for src in srclist0}
         srcs = set()
-        for ispec, spec in enumerate(re.split("\s+|,", selection)):
+        for ispec, spec in enumerate(re.split(r"\s+|,", selection)):
             spec = spec.strip()
             if spec:
                 # if first spec is a negation, then implictly select all sources first
