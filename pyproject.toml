@@ -65,6 +65,7 @@ ruff = [
 ]
 tests = [
     "pytest>=7.1.3",
+    "pytest-cov>=5.0",
     {include-group = "ruff"},
 ]
 dev = [
@@ -78,6 +79,23 @@ default-groups = ["dev"]
 
 [tool.pytest.ini_options]
 testpaths = ["test"]
+filterwarnings = [
+    # the test images' headers have quirks astropy reports on every read
+    "ignore::astropy.wcs.FITSFixedWarning",
+]
+
+# `uv run pytest --cov` for a coverage report. The CLI tests run the console
+# scripts as subprocesses; patch=subprocess makes coverage follow them.
+[tool.coverage.run]
+source = ["Tigger"]
+patch = ["subprocess"]
+branch = true
+# MeqTrees plugin: imports Timba, which is only available inside a MeqTrees installation
+omit = ["*/Tigger/SiameseInterface.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 127
