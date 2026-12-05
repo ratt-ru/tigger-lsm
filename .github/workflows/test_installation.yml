@@ -25,11 +25,10 @@ jobs:
         python-version: ${{ matrix.python-version }}
     - name: Install package
       run: |
-          pip install -e .
-          pip install pytest flake8
-    - name: Lint with flake8
+          pip install -e . pytest ruff
+    - name: Lint with ruff (ruleset in pyproject.toml)
       run: |
-        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+        ruff check
     - name: Run tests
       run: |
-        pytest test
+        pytest

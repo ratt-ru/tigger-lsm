@@ -3,5 +3,5 @@ RUN docker-apt-install python3-pip
 RUN pip3 install pycodestyle
 ADD . /code
 WORKDIR /code
-RUN pycodestyle Tigger --ignore=E501
+RUN pycodestyle src/Tigger --ignore=E501
 

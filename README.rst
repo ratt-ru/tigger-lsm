@@ -32,9 +32,21 @@ Some ``tigger-convert`` options need optional dependencies, installed as extras:
 
 or from source::
 
-    $ git clone https://github.com/ska-sa/tigger-lsm
+    $ git clone https://github.com/ratt-ru/tigger-lsm
     $ cd tigger-lsm
-    $ python setup.py install
+    $ pip install .
+
+Development
+-----------
+
+With `uv <https://docs.astral.sh/uv/>`_, ``uv sync`` creates a virtual environment with
+the package (editable) and the development tools (pytest, ruff); add ``--extra beams``
+and/or ``--extra casacore`` for the optional dependencies. Then::
+
+    $ uv run pytest
+    $ uv run ruff check
+
+uv is optional: ``pip install -e . pytest ruff`` gives the same environment.
 
 
 Using Tigger-LSM
@@ -55,11 +67,11 @@ Questions or problems
 
 Open an issue on github
 
-https://github.com/ska-sa/tigger-lsm
+https://github.com/ratt-ru/tigger-lsm/issues
 
 
-Travis
-======
+Tests
+=====
 
-.. image:: https://travis-ci.org/ska-sa/tigger-lsm.svg?branch=master
-    :target: https://travis-ci.org/ska-sa/tigger-lsm
+.. image:: https://github.com/ratt-ru/tigger-lsm/actions/workflows/test_installation.yml/badge.svg?branch=master
+    :target: https://github.com/ratt-ru/tigger-lsm/actions/workflows/test_installation.yml
