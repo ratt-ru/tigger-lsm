@@ -34,7 +34,7 @@ jobs:
         installer-parallel: false
     - name: Install package
       run: |
-        poetry install --with docs --no-interaction
+        poetry install --no-interaction
     - name: Build and publish to pypi
       uses: JRubics/poetry-publish@v1.16
       with:

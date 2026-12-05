@@ -280,7 +280,7 @@ class LSM2Reg:
             point_reg.width(3)
             # point_reg.zindex("source")
             return point_reg.comments
-        raise("KeyError")
+        raise KeyError(f"unknown region shape {shape!r}, expected one of {sorted(Regions)}")
 
     @staticmethod
     def normalizer(srcs):

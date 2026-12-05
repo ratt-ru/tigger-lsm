@@ -167,6 +167,7 @@ class ModelItem:
             self._signaller.changeGroupingVisibility.emit(*args)
 
     def registerClass(classobj):
+        global AllowedTypesTuple
         if not isinstance(classobj, type):
             raise TypeError("registering invalid class object: %s" % classobj)
         globals()[classobj.__name__] = classobj

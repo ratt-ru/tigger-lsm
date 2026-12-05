@@ -127,7 +127,7 @@ an output image is not specified, makes a name for it automatically.""")
 
     Imaging.dprintf(1, "Read %d sources from %s\n", len(model.sources), skymodel)
 
-    sources = sorted(model.sources, key=lambda a: a.brightness())
+    sources = sorted(model.sources, key=lambda a: a.brightness(), reverse=True)
 
     # apply counts and flux scales
     if options.nsrc:
@@ -143,9 +143,9 @@ an output image is not specified, makes a name for it automatically.""")
         else:
             scale = float(options.fluxscale)
             n = len(sources)
-            Imaging.dprintf(1, "Flux of all model sources will be scaled by %f\n", n, scale)
+            Imaging.dprintf(1, "Flux of all model sources will be scaled by %f\n", scale)
         for src in sources[:n]:
-            src.flux.rescale(0.01)
+            src.flux.rescale(scale)
 
     # open input image
     input_hdu = pyfits.open(input_image)[0]
