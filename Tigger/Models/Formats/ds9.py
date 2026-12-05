@@ -104,8 +104,7 @@ class Circle(RegionProperties):
         self.pre_specs = []
 
     def __repr__(self):
-        return "{}({},{},{})".format(self.__class__.__name__, 
-                                       self.x, self.y, self.radius)
+        return f"{self.__class__.__name__}({self.x},{self.y},{self.radius})"
 
     def fill(self, on):
         if on:
@@ -141,8 +140,7 @@ class Box(RegionProperties):
         self.pre_specs = []
 
     def __repr__(self):
-        return "{}({},{},{},{},{})".format(self.__class__.__name__, self.x,
-            self.y, self.width, self.height, self.angle)
+        return f"{self.__class__.__name__}({self.x},{self.y},{self.width},{self.height},{self.angle})"
 
     def fill(self, on):
         if on:
@@ -282,8 +280,7 @@ class LSM2Reg:
             point_reg.width(3)
             # point_reg.zindex("source")
             return point_reg.comments
-        else:
-            raise("KeyError")
+        raise("KeyError")
 
     @staticmethod
     def normalizer(srcs):

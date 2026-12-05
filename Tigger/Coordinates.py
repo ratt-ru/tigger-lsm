@@ -258,22 +258,21 @@ class Projection:
                 skyvec[self.dec_axis] = dec / DEG
                 pixvec = self.wcs.wcs_world2pix([skyvec], 0)[0]
                 return pixvec[self.ra_axis], pixvec[self.dec_axis]
-            else:
-                if numpy.isscalar(ra):
-                    ra = numpy.array(ra)
-                if numpy.isscalar(dec):
-                    dec = numpy.array(dec)
-                n = max(len(ra), len(dec))
-                skymat = numpy.array([self.refsky for _ in range(n)])
-                skymat[:, self.ra_axis] = ra / DEG
-                skymat[:, self.dec_axis] = dec / DEG
-                ra = skymat[:, self.ra_axis]
-                ra[ra - self.ra0 > 180] -= 360
-                ra[ra - self.ra0 < -180] += 360
-                ## when fed in arrays of ra/dec, wcs.wcs2pix will return a nested list of
-                ## [[l1,m1],[l2,m2],,...]. Convert this to an array and extract columns.
-                lm = self.wcs.wcs_world2pix(skymat, 0)
-                return lm[:, self.ra_axis], lm[:, self.dec_axis]
+            if numpy.isscalar(ra):
+                ra = numpy.array(ra)
+            if numpy.isscalar(dec):
+                dec = numpy.array(dec)
+            n = max(len(ra), len(dec))
+            skymat = numpy.array([self.refsky for _ in range(n)])
+            skymat[:, self.ra_axis] = ra / DEG
+            skymat[:, self.dec_axis] = dec / DEG
+            ra = skymat[:, self.ra_axis]
+            ra[ra - self.ra0 > 180] -= 360
+            ra[ra - self.ra0 < -180] += 360
+            ## when fed in arrays of ra/dec, wcs.wcs2pix will return a nested list of
+            ## [[l1,m1],[l2,m2],,...]. Convert this to an array and extract columns.
+            lm = self.wcs.wcs_world2pix(skymat, 0)
+            return lm[:, self.ra_axis], lm[:, self.dec_axis]
 
         def radec(self, l, m):
             if not self.has_projection():
@@ -428,10 +427,9 @@ class Projection:
                         invalid_angles = (numpy.any(_check < -90)
                                           or numpy.any(_check > 90))
                     return not invalid_angles
-                elif -90 <= _check <= 90:
+                if -90 <= _check <= 90:
                     return True
-                else:
-                    return False
+                return False
             except:
                 return False
 

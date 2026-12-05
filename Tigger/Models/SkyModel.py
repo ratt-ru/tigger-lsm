@@ -33,7 +33,7 @@ from functools import reduce
 
 class ModelTag(ModelItem):
     mandatory_attrs = ["name"]
-    optional_attrs = dict([(attr, None) for attr in PlotStyles.StyleAttributes])
+    optional_attrs = {attr: None for attr in PlotStyles.StyleAttributes}
 
 
 ModelTag.registerClass()
@@ -42,7 +42,7 @@ ModelTag.registerClass()
 class ModelTagSet(ModelItem):
     def __init__(self, *tags, **kws):
         ModelItem.__init__(self, **kws)
-        self.tags = dict([(tag.name, tag) for tag in tags])
+        self.tags = {tag.name: tag for tag in tags}
 
     def add(self, tag):
         """Adds a ModelTag object to the tag set"""
@@ -105,8 +105,7 @@ class Source(ModelItem):
         iapp = getattr(self, 'Iapp', None)
         if iapp is not None:
             return iapp
-        else:
-            return getattr(self.flux, 'I', 0.)
+        return getattr(self.flux, 'I', 0.)
 
     def get_attr(self, attr, default=None):
         return getattr(self, attr, default)
@@ -227,7 +226,7 @@ class SkyModel(ModelItem):
     def setSources(self, sources, origin=None, recompute_r=False):
         # if recompute_r is True, recomputes the 'r' attribute for all sources
         self.sources = list(sources)
-        self._src_by_name = dict([(src.name, src) for src in self.sources])
+        self._src_by_name = {src.name: src for src in self.sources}
         if recompute_r:
             self.recomputeRadialDistance()
         self.scanTags()
@@ -245,10 +244,9 @@ class SkyModel(ModelItem):
     def __getitem__(self, key):
         if isinstance(key, (int, slice)):
             return self.sources[key]
-        elif isinstance(key, str):
+        if isinstance(key, str):
             return self.findSource(key)
-        else:
-            raise TypeError("cannot index SkyModel with key of type %s" % str(type(key)))
+        raise TypeError("cannot index SkyModel with key of type %s" % str(type(key)))
 
     def __setitem__(self, key, value):
         raise TypeError("cannot assign to items of SkyModel, use the setSources() method instead")
@@ -293,7 +291,7 @@ class SkyModel(ModelItem):
         self.groupings = [self.defgroup, self.curgroup, self.selgroup]
         # make groupings from available source types
         self._typegroups = {}
-        typecodes = list(set([src.typecode for src in self.sources]))
+        typecodes = list({src.typecode for src in self.sources})
         typecodes.sort()
         if len(typecodes) > 1:
             for code in typecodes:
@@ -423,7 +421,7 @@ class SkyModel(ModelItem):
             return self.sources
         # sort by brightness
         srclist0 = sorted(self.sources, key=lambda src: src.brightness(), reverse=True)
-        all = set([src.name for src in srclist0])
+        all = {src.name for src in srclist0}
         srcs = set()
         for ispec, spec in enumerate(re.split("\s+|,", selection)):
             spec = spec.strip()

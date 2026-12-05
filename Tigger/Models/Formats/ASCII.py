@@ -110,7 +110,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
     # Get column number associated with field from format dict, as well as the error
     # column number. Returns tuple of indices, with None index indicating no such column
     def get_field(name):
-        return format.get(name, None), format.get(name + "_err", None)
+        return format.get(name), format.get(name + "_err")
 
     # Get column number associated with field from format dict, as well as the error
     # column number. Field is an angle thus will be suffixed with _{rad,d,h,m,s}.
@@ -176,7 +176,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
                         raise TypeError("invalid field specification '%s' in format string" % name)
                     custom_attrs.append((eval(m.group(1)), m.group(2), col))
             # get minimum necessary fields from format
-            name_field = format.get('name', None)
+            name_field = format.get('name')
             # flux
             i_field, i_err_field = get_field("i")
             if i_field is None:
@@ -192,21 +192,21 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
             # polarization as QUV
             quv_fields = [get_field(x) for x in ['q', 'u', 'v']]
             # linear polarization as fraction and angle
-            polfrac_field = format.get('pol_frac', None)
+            polfrac_field = format.get('pol_frac')
             if polfrac_field is not None:
-                polpa_field, polpa_scale = format.get('pol_pa_d', None), (math.pi / 180)
+                polpa_field, polpa_scale = format.get('pol_pa_d'), (math.pi / 180)
                 if not polpa_field is not None:
-                    polpa_field, polpa_scale = format.get('pol_pa_rad', None), 1
+                    polpa_field, polpa_scale = format.get('pol_pa_rad'), 1
             # fields for extent parameters
             extent_fields = [get_ang_field(x, ANGULAR_UNITS) for x in ('emaj', 'emin', 'pa')]
             # all three must be present, else ignore
             if any([x[0] is None for x in extent_fields]):
                 extent_fields = None
             # fields for reference freq and RM and SpI
-            freq0_field = format.get('freq0', None)
+            freq0_field = format.get('freq0')
             rm_field, rm_err_field = get_field('rm')
             spi_fields = [get_field('spi')] + [get_field('spi%d' % i) for i in range(2, 10)]
-            tags_slice = format.get('tags', None)
+            tags_slice = format.get('tags')
         # now go on to process the line
         linenum += 1
         try:
@@ -401,24 +401,24 @@ def save(model, filename, sources=None, format=None, **kw):
     format = dict(fields)
     nfields = len(fields)
     # get minimum necessary fields from format
-    name_field = format.get('name', None)
+    name_field = format.get('name')
     # main RA field
     ra_rad_field, ra_d_field, ra_h_field, ra_m_field, ra_s_field = \
-        [format.get(x, None) for x in ('ra_rad', 'ra_d', 'ra_h', 'ra_m', 'ra_s')]
+        [format.get(x) for x in ('ra_rad', 'ra_d', 'ra_h', 'ra_m', 'ra_s')]
     dec_rad_field, dec_d_field, dec_m_field, dec_s_field = \
-        [format.get(x, None) for x in ('dec_rad', 'dec_d', 'dec_m', 'dec_s')]
+        [format.get(x) for x in ('dec_rad', 'dec_d', 'dec_m', 'dec_s')]
     if ra_h_field is not None:
         ra_scale = 15
         ra_d_field = ra_h_field
     else:
         ra_scale = 1
     # fields for reference freq and RM and SpI
-    freq0_field = format.get('freq0', None)
-    rm_field = format.get('rm', None)
-    spi_field = format.get('spi', None)
-    tags_field = format.get('tags', None)
+    freq0_field = format.get('freq0')
+    rm_field = format.get('rm')
+    spi_field = format.get('spi')
+    tags_field = format.get('tags')
     # open file
-    ff = open(filename, mode="wt")
+    ff = open(filename, mode="w")
     ff.write("#format: %s\n" % format_str)
     # write sources
     nsrc = 0

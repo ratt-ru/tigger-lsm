@@ -149,7 +149,7 @@ def load(filename, import_src=True, import_cc=True, min_extent=0, **kw):
         ## temp dict to hold unique nodenames
         unamedict = {}
         ### Models -- 56 bytes
-        for ii in range(0, nsources):
+        for ii in range(nsources):
             mdl = numpy.fromfile(ff, dtype=numpy.uint8, count=56)
 
             ### source parameters

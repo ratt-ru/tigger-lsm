@@ -160,7 +160,7 @@ def gaussfit(data, err=None, params=[], autoderiv=1, return_all=0, circle=0, rot
     if params == []:
         params = (moments(data, circle, rotate, vheight))
     if err == None:
-        errorfunction = lambda p: np.ravel((twodgaussian(p, circle, rotate, vheight)(*np.indices(data.shape)) - data))
+        errorfunction = lambda p: np.ravel(twodgaussian(p, circle, rotate, vheight)(*np.indices(data.shape)) - data)
     else:
         errorfunction = lambda p: np.ravel(
             (twodgaussian(p, circle, rotate, vheight)(*np.indices(data.shape)) - data) / err)
@@ -169,9 +169,8 @@ def gaussfit(data, err=None, params=[], autoderiv=1, return_all=0, circle=0, rot
         # putting it here because I was instructed to do so for a class project - please ask if you would like 
         # this feature implemented
         raise ValueError("I'm sorry, I haven't implemented this feature yet.")
-    else:
-        p, cov, infodict, errmsg, success = optimize.leastsq(errorfunction, params, full_output=1)
+    p, cov, infodict, errmsg, success = optimize.leastsq(errorfunction, params, full_output=1)
     if return_all == 0:
         return p
-    elif return_all == 1:
+    if return_all == 1:
         return p, cov, infodict, errmsg

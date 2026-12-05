@@ -903,12 +903,11 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                                 # if no spectrum: add a SpectralIndex class to the source
                                 # else: add spectral index from PB to SI (int-to-app), subtract (app-to-int)
                                 if src_spectrum is None:
-                                    setattr(src, 'spectrum', Tigger.Models.ModelClasses.SpectralIndex(spi, beamRefFreq))
+                                    src.spectrum = Tigger.Models.ModelClasses.SpectralIndex(spi, beamRefFreq)
                                 else:
                                     ispiVal = getattr(src_spectrum, 'spi', None)
-                                    setattr(src, 'spectrum', Tigger.Models.ModelClasses.SpectralIndex(ispiVal - spi,
-                                                                                                      beamRefFreq) if options.app_to_int else Tigger.Models.ModelClasses.SpectralIndex(
-                                        ispiVal + spi, beamRefFreq))
+                                    new_spi = ispiVal - spi if options.app_to_int else ispiVal + spi
+                                    src.spectrum = Tigger.Models.ModelClasses.SpectralIndex(new_spi, beamRefFreq)
 
                         if options.verbose:
                             print(("%s: beamgain" % src.name), bg, "spi", spi, "clipped" if nobeam else "")

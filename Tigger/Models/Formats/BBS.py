@@ -339,7 +339,7 @@ def save(model, filename, sources=None, format=None, **kw):
         if not parser.defines(field):
             raise ValueError("Output format lacks mandatory field '%s'" % field)
     # open file
-    ff = open(filename, mode="wt")
+    ff = open(filename, mode='w')
     ff.write("# (%s) = format\n# The above line defines the field order and is required.\n\n" % format)
     # write patches
     for name, ra, dec in getattr(model, "BBS_Patches", []):
@@ -366,7 +366,7 @@ def save(model, filename, sources=None, format=None, **kw):
         if patch and name.startswith(patch + ':'):
             name = name[(len(patch) + 1):]
         catline.Name = name
-        setattr(catline, 'Patch', patch)
+        catline.Patch = patch
         # position
         catline.setPosition(src.pos.ra, src.pos.dec)
         # fluxes
@@ -375,18 +375,18 @@ def save(model, filename, sources=None, format=None, **kw):
         # reference freq
         freq0 = (src.spectrum and getattr(src.spectrum, 'freq0', None)) or getattr(src.flux, 'freq0', None)
         if freq0 is not None:
-            setattr(catline, 'ReferenceFrequency', str(freq0))
+            catline.ReferenceFrequency = str(freq0)
         # RM, spi
         if isinstance(src.spectrum, ModelClasses.SpectralIndex):
-            setattr(catline, 'SpectralIndexDegree', '0')
+            catline.SpectralIndexDegree = '0'
             setattr(catline, 'SpectralIndex:0', str(src.spectrum.spi))
         if isinstance(src.flux, ModelClasses.PolarizationWithRM):
-            setattr(catline, 'RotationMeasure', str(src.flux.rm))
+            catline.RotationMeasure = str(src.flux.rm)
         # shape
         if isinstance(src.shape, ModelClasses.Gaussian):
-            setattr(catline, 'MajorAxis', src.shape.ex)
-            setattr(catline, 'MinorAxis', src.shape.ey)
-            setattr(catline, 'Orientation', src.shape.pa)
+            catline.MajorAxis = src.shape.ex
+            catline.MinorAxis = src.shape.ey
+            catline.Orientation = src.shape.pa
         # write line
         ff.write(catline.makeStr() + "\n")
         nsrc += 1

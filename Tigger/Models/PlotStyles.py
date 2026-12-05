@@ -79,7 +79,7 @@ class PlotStyle(ModelClasses.ModelItem):
 
     def copy(self):
         return PlotStyle(
-            **dict([(attr, getattr(self, attr, default)) for attr, default in list(DefaultPlotAttrs.items())]))
+            **{attr: getattr(self, attr, default) for attr, default in list(DefaultPlotAttrs.items())})
 
     def update(self, other):
         for attr in list(DefaultPlotAttrs.keys()):

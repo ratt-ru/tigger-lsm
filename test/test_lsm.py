@@ -157,7 +157,6 @@ def test_convert(tmpdir: str = None):
     retcode, _ = run(f"""tigger-convert 3C147-HI6.refmodel.lsm.html {tmpdir}/3C147-HI6.refmodel.lsm.reg -f """)
     assert retcode == 0
 
-    return None
 
 if __name__ == '__main__':
     if len(sys.argv) > 1:

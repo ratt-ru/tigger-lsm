@@ -33,7 +33,6 @@ try:
     from PyQt5.Qt import pyqtSignal
 except ImportError:
     qt_available = False
-    pass
 else:
     qt_available = True
 
@@ -217,8 +216,7 @@ class ModelItem:
     def copy(self, deep=True):
         if deep:
             return copy.deepcopy(self)
-        else:
-            return self.__copy__()
+        return self.__copy__()
 
     def strAttributes(self, sep=",", label=True,
                       float_format="%.2g", complex_format="%.2g%+.2gj"):

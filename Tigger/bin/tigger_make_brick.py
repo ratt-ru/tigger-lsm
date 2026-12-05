@@ -193,7 +193,7 @@ while the brick itself will be added (as a FITS image component), and a new sky 
 
     # remove sources from model if asked to
     if not options.keep_sources:
-        selected = set([src.name for src in sources])
+        selected = {src.name for src in sources}
         sources = [src for src in model.sources if not src.name in selected]
     else:
         sources = model.sources

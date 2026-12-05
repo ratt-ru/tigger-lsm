@@ -337,8 +337,7 @@ class ImageResampler:
     def __call__(self, image):
         if self._target_slice[0] is None:
             return 0
-        else:
-            return map_coordinates(image, self._target_coords)
+        return map_coordinates(image, self._target_coords)
 
 
 def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primary_beam=None, apply_beamgain=False,
@@ -415,7 +414,7 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
         #  multiply that by PB gain, if given
         if ignore_nobeam or not getattr(src, 'nobeam', False):
             if apply_beamgain and hasattr(src, 'beamgain'):
-                ni *= getattr(src, 'beamgain')
+                ni *= src.beamgain
             elif primary_beam:
                 r = getattr(src, 'r', None)
                 if r is not None:
@@ -521,7 +520,7 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
                 print("Warning: model image %s has one or more axes that are not present in the output image:" % src.shape.filename)
                 print("  taking the first plane along (%s)." % (",".join(removed_model_axes)))
             # evaluate convolution kernel for this model scale, if not already cached
-            conv_kernel = conv_kernels.get((modelproj.xscale, modelproj.yscale), None)
+            conv_kernel = conv_kernels.get((modelproj.xscale, modelproj.yscale))
             if conv_kernel is None:
                 box_radius = 5 * (max(gmaj, gmin)) / min(abs(modelproj.xscale), abs(modelproj.yscale))
                 radius = int(round(box_radius))
