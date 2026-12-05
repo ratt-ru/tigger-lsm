@@ -46,6 +46,10 @@ and/or ``--extra casacore`` for the optional dependencies. Then::
     $ uv run pytest
     $ uv run ruff check
 
+``uv.lock`` pins the development environment; after changing dependencies in
+``pyproject.toml``, run ``uv lock`` and commit the updated lockfile. It does not
+constrain users installing the package from PyPI.
+
 uv is optional: ``pip install -e . pytest ruff`` gives the same environment.
 
 
