@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-# -*- coding: utf-8 -*-
 
 #
 # % $Id$
@@ -25,7 +23,6 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 import math
 
 import Kittens.utils
@@ -250,7 +247,7 @@ def getImageCube(fitshdu, filename="", extra_axes=None):
     return data.reshape(shape), stokes_names, extra_axes, remove_axes_ctype
 
 
-class ImageResampler(object):
+class ImageResampler:
     """This class resamples images from one projection ("source") to another ("target")."""
 
     def __init__(self, sproj, tproj, sl, sm, tl, tm):

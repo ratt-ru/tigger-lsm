@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 
 #
 # % $Id$
@@ -951,9 +950,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
         print("Renaming sources using the COPART convention")
         typecodes = dict(Gau="G", FITS="F")
         # sort sources by decreasing flux
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        sources = sorted(sources, key=cmp_to_key(lambda a, b: cmp(b.brightness(), a.brightness())))
+        sources = sorted(sources, key=lambda src: src.brightness(), reverse=True)
         projection = Coordinates.Projection.SinWCS(*model.fieldCenter())
         # work out source clusters
         l = np.zeros(len(sources), float)

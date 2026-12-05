@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id: BBS.py 8378 2011-08-30 15:18:30Z oms $
 #
@@ -23,7 +22,6 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 import math
 from math import cos, sin, asin, atan2, sqrt
 

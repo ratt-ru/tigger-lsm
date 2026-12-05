@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -55,11 +54,7 @@ class ModelTagSet(ModelItem):
         return self.tags.setdefault(tagname, ModelTag(tagname))
 
     def getAll(self):
-        all = list(self.tags.values())
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        all.sort(key=cmp_to_key(lambda a, b: cmp(a.name(), b.name())))
-        return all
+        return sorted(self.tags.values(), key=lambda tag: tag.name())
 
     def addNames(self, names):
         """Ensures that ModelTag objects are initialized for all tagnames in names"""
@@ -126,7 +121,7 @@ class Source(ModelItem):
     getTag = get_attr
     setTag = ModelItem.setAttribute
 
-    class Grouping(object):
+    class Grouping:
         # show_plot settings
         NoPlot = 0
         Default = 1
@@ -340,9 +335,7 @@ class SkyModel(ModelItem):
         # get list of styles from  groupings to which this source belongs
         styles = [group.style for group in self.groupings if group.func(src)]
         # sort in order of priority (high apply to low apply)
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        styles.sort(key=cmp_to_key(lambda a, b: cmp(b.apply, a.apply)))
+        styles.sort(key=lambda st: st.apply, reverse=True)
         # "show_plot" attribute: if at least one group is showing explicitly, show
         # else if at least one group is hiding explicitly, hide
         # else use default setting
@@ -430,9 +423,7 @@ class SkyModel(ModelItem):
         if not selection or selection.lower() == "all":
             return self.sources
         # sort by brightness
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        srclist0 = sorted(self.sources, key=cmp_to_key(lambda a, b: cmp(b.brightness(), a.brightness())))
+        srclist0 = sorted(self.sources, key=lambda src: src.brightness(), reverse=True)
         all = set([src.name for src in srclist0])
         srcs = set()
         for ispec, spec in enumerate(re.split("\s+|,", selection)):

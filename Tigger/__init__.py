@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -23,7 +22,6 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 import sys
 
 import Kittens.config
@@ -63,7 +61,7 @@ def nuke_matplotlib():
     global matplotlib_nuked
     if 'pylab' not in sys.modules:
         # replace the modules referenced by astLib by dummy_module objects, which return a dummy callable for every attribute
-        class dummy_module(object):
+        class dummy_module:
             def __getattr__(self, name):
                 return 'nowhere' if name == '__file__' else (lambda *args, **kw: True)
 

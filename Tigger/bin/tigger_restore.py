@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 
 #
 # % $Id$
@@ -30,7 +29,6 @@ import os
 import sys
 
 from astropy.io import fits as pyfits
-from past.builtins import cmp
 
 def main():
 
@@ -129,7 +127,7 @@ an output image is not specified, makes a name for it automatically.""")
 
     Imaging.dprintf(1, "Read %d sources from %s\n", len(model.sources), skymodel)
 
-    sources = sorted(model.sources, key=lambda a: a.brightness()) #, lambda a, b: cmp(b.brightness(), a.brightness()))
+    sources = sorted(model.sources, key=lambda a: a.brightness())
 
     # apply counts and flux scales
     if options.nsrc:

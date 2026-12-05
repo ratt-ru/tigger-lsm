@@ -141,10 +141,7 @@ class TiggerSkyModel(object):
             self.lsm = Tigger.load(self.filename)
         
         # sort by brightness
-        import functools
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        sources = sorted(self.lsm.sources, key=cmp_to_key(lambda a, b: cmp(b.brightness(), a.brightness())))
+        sources = sorted(self.lsm.sources, key=lambda src: src.brightness(), reverse=True)
 
         # extract subset, if specified
         sources = SourceSubsetSelector.filter_subset(self.lsm_subset, sources, self._getTagValue)

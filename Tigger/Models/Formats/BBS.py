@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -23,7 +22,6 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 import math
 import re
 import sys
@@ -44,7 +42,7 @@ http://www.lofar.org/operations/doku.php?id=engineering:software:tools:bbs#creat
 """
 
 
-class CatalogLine(object):
+class CatalogLine:
     """A CatalogLine turns one catalog file line into an object whose attributes correspond to the fields.
     """
 
@@ -90,7 +88,7 @@ class CatalogLine(object):
         return output
 
 
-class CatalogParser(object):
+class CatalogParser:
     def __init__(self, format):
         # figure out fields and their separators
         fields = []

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -23,7 +22,6 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 
 from astropy.wcs.wcs import InvalidTransformError
 import Tigger
@@ -159,7 +157,7 @@ def radec_string(ra, dec):
     return "%s %s" % (ra_hms_string(ra), dec_sdms_string(dec))
 
 
-class _Projector(object):
+class _Projector:
     """This is an abstract base class for all projection classes below. A projection class can be used to create projector objects for
     conversion between world (ra,dec) and projected (l,m) coordinates.
 
@@ -229,7 +227,7 @@ def get_wcs_info(hdr):
     return wcs, refpix, refsky, ra_axis, dec_axis
 
 
-class Projection(object):
+class Projection:
     """Projection is a container for the different projection classes.
     Each Projection class can be used to create a projection object: proj = Proj(ra0,dec0), with lm(ra,dec) and radec(l,m) methods.
     """

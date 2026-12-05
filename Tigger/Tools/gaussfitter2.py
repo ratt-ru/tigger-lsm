@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # gaussfitter.py
 # created by Adam Ginsburg (adam.ginsburg@colorado.edu or keflavich@gmail.com) 3/17/08)
 #
