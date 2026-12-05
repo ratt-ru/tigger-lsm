@@ -196,9 +196,8 @@ def test_aipscc_text_load(tmp_path):
         pytest.approx(math.hypot(10, 20) * ARCSEC, rel=1e-6)
 
 
-@pytest.mark.xfail(strict=True, reason="Projection.SinWCS l is too large by 1/cos(dec0): FITSWCSpix.xscale is "
-                                       "computed from the change in RA per pixel rather than CDELT1")
 def test_aipscc_radial_distance(tmp_path):
+    """Regression: SinWCS l was too large by 1/cos(dec0), inflating r for east-west offsets."""
     filename = tmp_path / "model.cc"
     filename.write_text("2 10.0 -20.0 0.5 2.0\n")
     src = AIPSCC.load(str(filename), center=(RA0, DEC0)).sources[0]

@@ -224,12 +224,11 @@ class Projection:
                     raise RuntimeError("Missing RA or DEC axis")
                 ra0, dec0 = self.refsky[self.ra_axis], self.refsky[self.dec_axis]
                 self.xpix0, self.ypix0 = self.refpix[self.ra_axis], self.refpix[self.dec_axis]
-                refpix1 = np.array(self.refpix).copy()
-                refpix1[self.ra_axis] += 1
-                refpix1[self.dec_axis] += 1
-                delta = self.wcs.wcs_pix2world([refpix1], 0)[0] - self.refsky
-                self.xscale = -delta[self.ra_axis] * DEG
-                self.yscale = delta[self.dec_axis] * DEG
+                # angular pixel sizes at the reference pixel, from the linear transform (CDELT*PC, or CD):
+                # not from the change in RA per pixel, which is larger by 1/cos(dec)
+                scales = self.wcs.pixel_scale_matrix
+                self.xscale = -scales[self.ra_axis, self.ra_axis] * DEG
+                self.yscale = scales[self.dec_axis, self.dec_axis] * DEG
                 has_projection = True
             except Exception:
                 traceback.print_exc()
@@ -299,7 +298,7 @@ class Projection:
 
         def offset(self, dra, ddec):
             """ dra and ddec must be in radians """
-            return self.xpix0 + dra / -self.xscale, self.ypix0 + ddec / self.xscale
+            return self.xpix0 + dra / -self.xscale, self.ypix0 + ddec / self.yscale
             # TODO - investigate; old code has 'self.xpix0 - dra...', new code is 'self.xpix0 + dra...'?
             # return self.xpix0 - dra / self.xscale, self.ypix0 + ddec / self.xscale
 

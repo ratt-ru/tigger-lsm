@@ -54,7 +54,6 @@ def test_fit_psf_with_explicit_crop(tmp_path):
     assert (fwhm_arcsec(gmaj), fwhm_arcsec(gmin)) == pytest.approx((6, 6), rel=1e-3)
 
 
-@pytest.mark.xfail(strict=True, reason="fitPsf converts x sizes with FITSWCSpix.xscale, which is CDELT1/cos(dec)")
 def test_fit_psf_away_from_the_equator(tmp_path):
     gmaj, gmin, _ = Imaging.fitPsf(write_psf(tmp_path / "psf.fits", 8, 4, 30, dec_deg=60))
     assert (fwhm_arcsec(gmaj), fwhm_arcsec(gmin)) == pytest.approx((8, 4), rel=1e-2)

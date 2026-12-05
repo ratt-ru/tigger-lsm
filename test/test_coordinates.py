@@ -102,10 +102,9 @@ def test_fits_wcs_pix_yscale_is_cdelt2():
     assert proj.yscale == pytest.approx(DEG / 1800, rel=1e-3)
 
 
-@pytest.mark.xfail(strict=True, reason="FITSWCSpix.xscale is the change in RA per pixel, i.e. CDELT1/cos(dec), "
-                                       "rather than the angular pixel size CDELT1")
 @pytest.mark.parametrize("dec_deg", [30, 60])
 def test_fits_wcs_pix_xscale_is_cdelt1(dec_deg):
+    """Regression: xscale was the change in RA per pixel, CDELT1/cos(dec), not the angular pixel size."""
     proj = Projection.FITSWCSpix(image_header(dec_deg, cdelt_deg=1 / 1800))
     assert abs(proj.xscale) == pytest.approx(DEG / 1800, rel=1e-3)
 
@@ -118,7 +117,6 @@ def test_sin_wcs_m_is_direction_cosine():
     assert m == pytest.approx(math.sin(20 * ARCSEC), rel=1e-3)
 
 
-@pytest.mark.xfail(strict=True, reason="SinWCS inherits FITSWCSpix.xscale, so l is too large by 1/cos(dec0)")
 def test_sin_wcs_l_is_direction_cosine():
     proj = Projection.SinWCS(RA0, DEC0)
     l, m = proj.lm(RA0 + 20 * ARCSEC / math.cos(DEC0), DEC0)
