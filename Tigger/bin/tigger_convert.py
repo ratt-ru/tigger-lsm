@@ -25,6 +25,7 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
+import functools
 import glob
 import math
 import re
@@ -196,8 +197,9 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
     group.add_option("--center", type="string", metavar='COORDINATES',
                      help="Override coordinates of the nominal field center specified in the input model. Use the form " +
                           "\"Xdeg,Ydeg\" or \"Xdeg,Yrad\" to specify RA,Dec in degrees or radians, or else a " +
-                          "a pyrap.measures direction string of the form " + \
-                          "REF,C1,C2, for example \"j2000,1h5m0.2s,+30d14m15s\". See the pyrap.measures documentation for more details.")
+                          "a casacore.measures direction string of the form " +
+                          "REF,C1,C2, for example \"j2000,1h5m0.2s,+30d14m15s\" (requires python-casacore). " +
+                          "See the casacore.measures documentation for more details.")
     group.add_option("--refresh-r", action="store_true",
                      help="Recompute the 'r' (radial distance from center) attribute of each source based on the current field center.")
     group.add_option("--ref-freq", type="float", metavar="MHz",
@@ -308,24 +310,17 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
     if options.newstar_app_to_int and options.newstar_int_to_app:
         parser.error("Can't use --newstar-app-to-int and --newstar-int-to-app together.")
 
-    global measures_dmdq
-    measures_dmdq = None
-
-
-    def pyrap_dmdq():
-        """Helper function: imports pyrap.measures, and returns dm,dq objects"""
-        global measures_dmdq
-        if measures_dmdq is None:
-            try:
-                import pyrap.measures
-                import pyrap.quanta
-            except:
-                traceback.print_exc()
-                print("Failed to import pyrap.measures, which is required by one of the options you specified.")
-                print("You probably need to install the 'pyrap' package for this to work.")
-                sys.exit(1)
-            measures_dmdq = pyrap.measures.measures(), pyrap.quanta
-        return measures_dmdq
+    @functools.lru_cache(maxsize=None)
+    def casacore_dmdq():
+        """Imports casacore (needed by some options only) and returns a measures object and casacore.quanta"""
+        try:
+            import casacore.measures
+            import casacore.quanta
+        except ImportError:
+            print("One of the options you specified requires python-casacore, which is not installed.")
+            print("Install it with: pip install 'astro-tigger-lsm[casacore]'")
+            sys.exit(1)
+        return casacore.measures.measures(), casacore.quanta
 
 
     def convert_coordinates(coords):
@@ -335,7 +330,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
             ra = float(match.group(1))
             dec = float(match.group(3))
             return ra * (DEG if match.group(2) == "deg" else 1), dec * (DEG if match.group(4) == "deg" else 1)
-        dm, dq = pyrap_dmdq()
+        dm, dq = casacore_dmdq()
         try:
             coord_dir = dm.direction(*(coords.split(',')))
             coord_dir = dm.measure(coord_dir, 'j2000')
@@ -761,9 +756,9 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                                 ms_field = [(ms, field) for ms in glob.glob(msname + "/SUBMSS/*") if os.path.isdir(ms)]
                             else:
                                 ms_field = [[msname, 0]]
-                    from pyrap.tables import table
+                    dm, dq = casacore_dmdq()  # exits with a hint if casacore is missing
+                    from casacore.tables import table
 
-                    dm, dq = pyrap_dmdq()
                     pas = []
                     zenith = dm.direction('AZEL', '0deg', '90deg')
                     for ms, field in ms_field:

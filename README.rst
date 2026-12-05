@@ -14,16 +14,21 @@ Enable the KERN suite and install the tigger-lsm package.
 from pypi or from source
 ------------------------
 
-requirements: astropy, numpy, scipy and python-casacore. pip installs these automatically.
+requirements: astropy, numpy and scipy. pip installs these automatically.
 
 From pip::
 
     $ pip install astro-tigger-lsm
 
-To use FITS primary beam patterns with ``tigger-convert --primary-beam``, install the
-optional MeqTrees Cattery dependency as well::
+Some ``tigger-convert`` options need optional dependencies, installed as extras:
 
-    $ pip install 'astro-tigger-lsm[beams]'
+* ``beams`` (MeqTrees Cattery): FITS primary beam patterns with ``--primary-beam``
+* ``casacore`` (python-casacore): ``--center``/``--recenter`` with a measures direction
+  string such as ``j2000,1h5m0.2s,+30d14m15s``, and ``--pa-from-ms``
+
+::
+
+    $ pip install 'astro-tigger-lsm[beams,casacore]'
 
 or from source::
 

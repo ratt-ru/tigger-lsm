@@ -14,12 +14,14 @@ python = "^3.9"
 numpy = "*"
 scipy = "*"
 astropy = ">=5"
-python-casacore = "*"
+python-casacore = { version = "*", optional = true }
 meqtrees-cattery = { version = "^1.7.9", optional = true }
 
 [tool.poetry.extras]
 # FITS primary beams in tigger-convert (--primary-beam with .fits patterns)
 beams = ["meqtrees-cattery"]
+# casacore measures/tables in tigger-convert (--center/--recenter REF,C1,C2 and --pa-from-ms)
+casacore = ["python-casacore"]
 
 [tool.poetry.scripts]
 tigger-convert = "Tigger.bin.tigger_convert:main"
