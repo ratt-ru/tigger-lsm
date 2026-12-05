@@ -2,6 +2,14 @@
 Tigger Changelog
 ================
 
+Unreleased
+==========
+
+* Fix east-west pixel scale of FITS images, which was CDELT1/cos(dec) instead of CDELT1. Away from the
+  equator, ``tigger-restore`` output changes: beams were too narrow east-west, so restored flux was low
+  by a factor of cos(dec). Fitted PSF sizes (``--psf-file``), radial distances ``r`` set when loading
+  ASCII, BBS and AIPS CC models, and ``tigger-convert --rename`` names change accordingly.
+
 1.7.0
 =====
 
