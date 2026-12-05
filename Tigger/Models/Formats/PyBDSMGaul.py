@@ -23,7 +23,6 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 import re
-import sys
 
 import Tigger.Models.Formats
 from Tigger.Models.Formats import dprint, ASCII
@@ -55,7 +54,6 @@ def load(filename, freq0=None, **kw):
     If 'center_on_brightest' is True, the mpodel field center will be set to the brightest source.
     'min_extent' is minimal source extent (in radians), above which a source will be treated as a Gaussian rather than a point component.
     """
-    srclist = []
     id = None
     dprint(1, "importing PyBDSM gaul/srl file", filename)
     format = {}
@@ -72,7 +70,6 @@ def load(filename, freq0=None, **kw):
             dprint(2, "found reference frequency %g" % freq0)
         elif re.match("#(\s*[\w:]+\s+)+", line) and line.find(id if id else "Gaus_id") > 0:
             dprint(2, "found format string", line)
-            fields = dict([(name, i) for i, name in enumerate(line[1:].split())])
             # map known fields to their ASCII equivalents, the rest copy as custom float attributes with
             # a "pybdsm_" prefix
             for i, name in enumerate(line[1:].split()):

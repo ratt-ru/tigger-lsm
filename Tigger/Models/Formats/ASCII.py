@@ -25,7 +25,6 @@
 import math
 import re
 import sys
-import traceback
 
 import Tigger.Models.Formats
 from Tigger import Coordinates

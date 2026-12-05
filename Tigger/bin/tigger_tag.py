@@ -68,8 +68,6 @@ def main():
     import Kittens.utils
 
     _verbosity = Kittens.utils.verbosity(name="convert-model")
-    dprint = _verbosity.dprint
-    dprintf = _verbosity.dprintf
 
     # find Tigger
     try:

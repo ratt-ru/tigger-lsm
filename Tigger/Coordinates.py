@@ -52,7 +52,7 @@ startup_dprint(1, "importing WCS")
 # fails, replace it by dummies.
 if not Tigger.matplotlib_nuked:
     try:
-        import pylab
+        import pylab  # noqa: F401  (imported for its side effects, see above)
     except:
         Tigger.nuke_matplotlib()
 
@@ -80,23 +80,6 @@ def angular_dist_pos_angle(ra1, dec1, ra2, dec2):
     adist = numpy.arccos(min(sind1 * sind2 + cosd1 * cosd2 * cosra, 1))
     pa = numpy.arctan2(-cosd2 * sinra, -cosd2 * sind1 * cosra + sind2 * cosd1)
     return adist, pa
-
-
-def angular_dist_pos_angle2(ra1, dec1, ra2, dec2):
-    """Computes the angular distance between the two points on a sphere, and
-    the position angle (North through East) of the direction from 1 to 2."""
-    # I re-derived this from Euler angles, but it seems to be identical to the above
-    ra = ra2 - ra1
-    sind0, sind, cosd0, cosd = sin(dec1), sin(dec2), cos(dec1), cos(dec2)
-    sina, cosa = sin(ra) * cosd, cos(ra) * cosd
-    x = cosa * sind0 - sind * cosd0
-    y = sina
-    z = cosa * cosd0 + sind * sind0
-    print(x, y, z)
-    PA = numpy.arctan2(y, -x)
-    R = numpy.arccos(z)
-
-    return R, PA
 
 
 def angular_dist_pos_angle2(ra1, dec1, ra2, dec2):
@@ -254,7 +237,7 @@ class Projection:
                 self.xscale = -delta[self.ra_axis] * DEG
                 self.yscale = delta[self.dec_axis] * DEG
                 has_projection = True
-            except Exception as exc:
+            except Exception:
                 traceback.print_exc()
                 print("No WCS in FITS file, falling back to pixel coordinates.")
                 ra0 = dec0 = self.xpix0 = self.ypix0 = 0

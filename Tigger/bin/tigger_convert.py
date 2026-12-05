@@ -38,7 +38,6 @@ from Tigger.Coordinates import get_wcs_info
 
 # add brick
 from astropy.io import fits
-from astropy.wcs import WCS
 
 DEG = math.pi / 180
 
@@ -90,8 +89,6 @@ def main():
     import Kittens.utils
 
     _verbosity = Kittens.utils.verbosity(name="convert-model")
-    dprint = _verbosity.dprint
-    dprintf = _verbosity.dprintf
 
     # find Tigger
     try:
@@ -527,7 +524,6 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
             max_flux = float(input_hdu.data.max())
 
             wcs, refpix, refsky, ra_axis, dec_axis = get_wcs_info(hdr)
-            naxis = hdr["NAXIS"]
             if ra_axis is None or dec_axis is None:
                 print("Can't find RA and/or DEC axis in this FITS image")
                 sys.exit(1)
@@ -601,7 +597,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
     if options.recenter:
         print("Shifting model to new center %s" % options.recenter)
         ra0, dec0 = model.fieldCenter()
-        field_center = ra1, dec1 = recenter_radec
+        ra1, dec1 = recenter_radec
         ddec = dec1 - dec0
         cosd0, sind0 = math.cos(ddec), math.sin(ddec)
         for src in sources:
@@ -661,7 +657,6 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
             # Following code is nicked from Cattery/Siamese/OMS/pybeams_fits.py
             CORRS_XY = "xx", "xy", "yx", "yy"
             CORRS_RL = "rr", "rl", "lr", "ll"
-            REIM = "re", "im"
             REALIMAG = dict(re="real", im="imag")
 
 
@@ -675,9 +670,6 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                                                 RealImag=REALIMAG[reim].title())
 
 
-            """Makes beam interpolator node for the given filename pattern."""
-            filename_real = []
-            filename_imag = []
             # load beam interpolator
             import Cattery.Siamese.OMS.InterpolatedBeams as InterpolatedBeams
 
@@ -896,7 +888,6 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                                 spiBg = (gxx * gxx.conj() + gyy * gyy.conj()).real
                                 spiBg = spiBg[:, 0, :]
                                 # power law fit
-                                logbg1 = np.log10(spiBg)
                                 logbg = np.log10(spiBg.mean(axis=0))
                                 logfreq = np.log10(freqgrid)
                                 fitfunc = lambda p, x: p[0] + p[1] * x
@@ -904,11 +895,9 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                                 pinit = [10 ** logbg[0], 0.]
                                 if np.isinf(logbg).sum() > 0:
                                     spi = 0.
-                                    amp0 = spiBg[0, 0]
                                 else:
                                     out = scipy.optimize.leastsq(errfunc, pinit, args=(logfreq, logbg))
                                     spi = out[0][1]
-                                    amp0 = 10. ** out[0][0]
 
                                 # look for Spectral Index in spi attribute
                                 # if no spectrum: add a SpectralIndex class to the source

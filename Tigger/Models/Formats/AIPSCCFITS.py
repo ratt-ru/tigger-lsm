@@ -23,7 +23,6 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 import math
-import sys
 from math import cos, sin, asin, atan2, sqrt
 
 from astropy.io import fits as pyfits

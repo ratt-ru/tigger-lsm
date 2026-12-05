@@ -29,7 +29,6 @@ from . import PlotStyles
 from .ModelClasses import ModelItem
 from Tigger.Coordinates import angular_dist_pos_angle, DEG
 from functools import reduce
-import functools
 
 
 class ModelTag(ModelItem):

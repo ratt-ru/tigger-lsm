@@ -26,8 +26,6 @@
 import math
 
 import Kittens.utils
-# init debug printing
-import Kittens.utils
 import numpy as np
 from astropy.io import fits as pyfits
 from scipy.ndimage.filters import convolve
@@ -543,11 +541,9 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
             # in which case we need to add the same model slice to all N data slices. The loop below puts together a series
             # of index tuples representing each per-slice operation.
             # These two initial slices correspond to the x/y axes. Additional indices will be appended to these in a loop
-            slices0 = [([data_x_slice, data_y_slice], [slice(None), slice(None)])]
             # work out Stokes axis
             sd0 = [data_x_slice, data_y_slice]
             sm0 = [slice(None), slice(None)]
-            slices = []
             slices = [(sd0 + [dst], sm0 + [mst]) for dst, mst in enumerate(model_stp) if mst >= 0]
             # for dst,mst in enumerate(model_stp):
             # if mst >= 0:

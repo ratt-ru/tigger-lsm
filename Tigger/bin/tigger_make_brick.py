@@ -43,8 +43,6 @@ def main():
     import Kittens.utils
 
     _verbosity = Kittens.utils.verbosity(name="convert-model")
-    dprint = _verbosity.dprint
-    dprintf = _verbosity.dprintf
 
     Tigger.nuke_matplotlib()  # don't let the door hit you in the ass, sucka
 

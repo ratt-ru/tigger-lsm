@@ -26,7 +26,6 @@
 
 import math
 import struct
-import sys
 import time
 import traceback
 
