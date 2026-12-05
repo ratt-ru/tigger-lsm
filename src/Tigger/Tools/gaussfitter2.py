@@ -36,7 +36,7 @@ def moments(data, circle, rotate, vheight):
     moments.  Depending on the input parameters, will only output 
     a subset of the above"""
     total = data.sum()
-    X, Y = np.ndices(data.shape)
+    X, Y = np.indices(data.shape)
     x = (X * data).sum() / total
     y = (Y * data).sum() / total
     col = data[:, int(y)]

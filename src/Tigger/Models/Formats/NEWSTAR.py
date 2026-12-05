@@ -73,25 +73,30 @@ def radec_to_lm_ncp(ra0, dec0, ra, dec):
     return (l, m)
 
 
+def _header_str(field):
+    """Decodes a fixed-width, NUL-padded ASCII header field"""
+    return field.tobytes().decode("ascii", "replace").rstrip("\0")
+
+
 def parseGFH(gfh):
     """Parses the GFH (general file header?) structure at the beginning of the file"""
     ## type
-    ftype = gfh[0:4].tostring()
+    ftype = _header_str(gfh[0:4])
     ## length & version
     fhlen, fver = struct.unpack('ii', gfh[4:12])
     ### creation date
-    crdate = gfh[12:23].tostring()
+    crdate = _header_str(gfh[12:23])
     ### creation time
-    crtime = gfh[23:28].tostring()
+    crtime = _header_str(gfh[23:28])
     ### revision date
-    rrdate = gfh[28:39].tostring()
+    rrdate = _header_str(gfh[28:39])
     ### revision time
-    rrtime = gfh[39:44].tostring()
+    rrtime = _header_str(gfh[39:44])
     ### revision count
     rcount = struct.unpack('i', gfh[44:48])
     rcount = rcount[0]
     ### node name
-    nname = gfh[48:128].tostring()
+    nname = _header_str(gfh[48:128])
     ### types
     dattp = struct.unpack('B', gfh[128:129])[0]
     link1, link2 = struct.unpack('ii', gfh[152:160])
@@ -254,9 +259,10 @@ def save(model, filename, freq0=None, sources=None, **kw):
     gfh = numpy.zeros(512, dtype=numpy.uint8)
     datestr = time.strftime("%d-%m-%Y")
     timestr = time.strftime("%H:%M")
-    struct.pack_into("4sii11s5s11s5si80sB", gfh, 0, ".MDL", 512, 1,
-                     datestr, timestr, datestr, timestr, 0,
-                     os.path.splitext(os.path.basename(filename))[0], 6);  # 6=datatype
+    nodename = os.path.splitext(os.path.basename(filename))[0]
+    struct.pack_into("4sii11s5s11s5si80sB", gfh, 0, b".MDL", 512, 1,
+                     datestr.encode(), timestr.encode(), datestr.encode(), timestr.encode(), 0,
+                     nodename.encode("ascii", "replace"), 6)  # 6=datatype
     # link1/link2 gives the header size actually
     struct.pack_into("ii", gfh, 152, 512, 512)
     gfh.tofile(ff)

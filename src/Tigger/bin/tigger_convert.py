@@ -702,10 +702,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
 
         else:  # else, assume pb is an expession
             try:
-                pbexp = eval('lambda r,fq:' + pb)
-                dum = pbexp(0, 1e+9);  # evaluate at r=0 and 1 GHz as a test
-                if not isinstance(dum, float):
-                    raise TypeError("does not evaluate to a float")
+                pbexp = Tigger.Models.SkyModel.primary_beam_function(pb)
             except Exception as exc:
                 print("Bad primary beam expression '%s': %s" % (pb, str(exc)))
                 sys.exit(1)

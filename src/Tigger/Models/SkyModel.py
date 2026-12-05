@@ -23,12 +23,26 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
+import math
 import re
 
 from . import PlotStyles
 from .ModelClasses import ModelItem
 from Tigger.Coordinates import angular_dist_pos_angle, DEG
 from functools import reduce
+
+
+def primary_beam_function(expression):
+    """Compiles a primary beam expression into a function of (r, fq).
+
+    The expression is Python, in r (distance from the field centre, radians) and fq (frequency, Hz),
+    and may use the functions and constants of the math module, e.g. 'max(cos(65*1e-9*fq*r)**6,.01)'.
+    Raises an exception if it does not evaluate to a float at r=0, fq=1 GHz.
+    """
+    func = eval("lambda r, fq: " + expression, dict(vars(math)))
+    if not isinstance(func(0, 1e9), float):
+        raise TypeError("primary beam expression does not evaluate to a float")
+    return func
 
 
 class ModelTag(ModelItem):

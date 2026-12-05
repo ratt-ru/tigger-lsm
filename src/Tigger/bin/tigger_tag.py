@@ -25,6 +25,7 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
+import builtins
 import fnmatch
 import math
 import re
@@ -297,7 +298,7 @@ Saves the result to an LSM file given by -o/--output.
             # else some other type is specified -- use it to convert the value
             elif typename:
                 try:
-                    newval = getattr(globals()["__builtin__"], typename)(value)
+                    newval = getattr(builtins, typename)(value)  # typename is restricted by the regex above
                 except:
                     print("Can't parse \"%s\" as a value of type %s" % (value, typename))
                     sys.exit(2)

@@ -390,12 +390,13 @@ def save(model, filename, sources=None, format=None, **kw):
         sources = model.sources
     log.debug('writing %d model sources to text file %s', len(sources), filename)
     # create catalog parser based on either specified format, or the model format, or the default format
-    format_str = format or getattr(model, 'ASCII_Format', DefaultDMSFormatString)
+    # (models loaded from other text formats, e.g. PyBDSM gaul files, carry an empty ASCII_Format)
+    format_str = format or getattr(model, 'ASCII_Format', None) or DefaultDMSFormatString
     log.debug('format string is %s', format_str)
     # convert this into format dict
     fields = [[field, i] for i, field in enumerate(format_str.split())]
     if not fields:
-        raise ValueError("illegal format string '%s'" % format)
+        raise ValueError("illegal format string '%s'" % format_str)
     # last fieldname can end with ... ("tags..."), so strip it
     if fields[-1][0].endswith('...'):
         fields[-1][0] = fields[-1][0][:-3]

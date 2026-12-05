@@ -28,8 +28,7 @@ import math
 
 import numpy as np
 from astropy.io import fits as pyfits
-from scipy.ndimage.filters import convolve
-from scipy.ndimage.interpolation import map_coordinates
+from scipy.ndimage import convolve, map_coordinates
 
 from . import FITSHeaders
 from Tigger.Coordinates import Projection
@@ -61,7 +60,7 @@ def fitPsf(filename, cropsize=None):
     elif len(psf.shape) == 3:
         psf = psf[0, :, :]
     else:
-        raise RuntimeError("illegal PSF shape %s" + psf.shape)
+        raise RuntimeError("illegal PSF shape %s" % (psf.shape,))
     nx, ny = psf.shape
     # crop the central region
     if cropsize:
@@ -76,14 +75,13 @@ def fitPsf(filename, cropsize=None):
         iy = np.where(psf[nx // 2, :] < 0)[0]
         iy0 = max(iy[iy < ny // 2])
         iy1 = min(iy[iy > ny // 2])
-        print(ix0, ix1, iy0, iy1)
+        log.debug('Auto-cropped PSF to [%d:%d, %d:%d]', ix0, ix1, iy0, iy1)
         psf = psf[ix0:ix1, iy0:iy1]
     psf[psf < 0] = 0
 
     # estimate gaussian parameters, then fit
     from . import gaussfitter2
     parms0 = gaussfitter2.moments(psf, circle=0, rotate=1, vheight=0)
-    print(parms0)
     log.debug('Estimated parameters are %s', parms0)
     parms = gaussfitter2.gaussfit(psf, None, parms0, autoderiv=1, return_all=0, circle=0, rotate=1, vheight=0)
     log.info('Fitted parameters are %s', parms)

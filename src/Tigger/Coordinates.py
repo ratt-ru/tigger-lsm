@@ -191,7 +191,8 @@ class _Projector:
 def get_wcs_info(hdr):
     naxis = hdr['NAXIS']
     ra_axis = dec_axis = None
-    refpix = [hdr["CRPIX%d" % (iaxis+1)]-1 for iaxis in range(naxis)]
+    # float, so that pixel vectors built by copying refpix can hold fractional coordinates
+    refpix = [float(hdr["CRPIX%d" % (iaxis+1)]) - 1 for iaxis in range(naxis)]
     for iaxis in range(naxis):
         name = hdr.get("CTYPE%d" % (iaxis+1), '').upper()
         if name.startswith("RA"):

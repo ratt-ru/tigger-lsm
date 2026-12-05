@@ -190,12 +190,10 @@ an output image is not specified, makes a name for it automatically.""")
 
     if options.pb and model.primaryBeam():
         try:
-            pbexp = eval('lambda r,fq:' + model.primaryBeam())
-            dum = pbexp(0, 1e+9)  # evaluate at r=0 and 1 GHz as a test
-            if not isinstance(dum, float):
-                raise TypeError("Primary beam expression does not evaluate to a float")
+            from Tigger.Models.SkyModel import primary_beam_function
+            pbexp = primary_beam_function(model.primaryBeam())
         except Exception as exc:
-            print("Bad primary beam expression '%s': %s" % (options.pb, str(exc)))
+            print("Bad primary beam expression '%s': %s" % (model.primaryBeam(), str(exc)))
             sys.exit(1)
         if not freq:
             print("Model must contain a reference requency, or else specify one with --freq.")

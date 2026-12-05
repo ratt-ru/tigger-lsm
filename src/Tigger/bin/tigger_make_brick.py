@@ -128,7 +128,7 @@ while the brick itself will be added (as a FITS image component), and a new sky 
             print("Primary beam expression is standard NEWSTAR cos^6: 'max(cos(65*1e-9*fq*r)**6,.01)'")
         else:
             try:
-                pbfunc = eval("lambda r,fq:" + options.primary_beam)
+                pbfunc = SkyModel.primary_beam_function(options.primary_beam)
             except Exception as err:
                 print("Error parsing primary beam expression %s: %s" % (options.primary_beam, str(err)))
                 sys.exit(1)
