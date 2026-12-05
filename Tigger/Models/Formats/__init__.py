@@ -23,13 +23,10 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 import importlib
+import logging
 import traceback
 
-import Kittens.utils
-
-_verbosity = Kittens.utils.verbosity(name="lsmformats")
-dprint = _verbosity.dprint
-dprintf = _verbosity.dprintf
+log = logging.getLogger(__name__)
 
 Formats = {}
 _FormatList = []

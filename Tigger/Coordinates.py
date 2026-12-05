@@ -25,9 +25,7 @@
 
 from astropy.wcs.wcs import InvalidTransformError
 import Tigger
-from Tigger import startup_dprint
 
-startup_dprint(1, "start of Coordinates")
 
 import math
 import numpy
@@ -36,15 +34,12 @@ import warnings
 import numpy as np
 from numpy import ndarray, sin, cos, arcsin
 
-startup_dprint(1, "imported numpy")
 
 from astropy.io import fits as pyfits
 
-startup_dprint(1, "imported pyfits")
 
 DEG = math.pi / 180
 
-startup_dprint(1, "importing WCS")
 
 # If we're being imported outside the main app (e.g. a script is trying to read a Tigger model,
 # whether TDL or otherwise), then pylab may be needed by that script for decent God-fearing
@@ -66,7 +61,6 @@ from astropy.coordinates import SkyCoord
 from astropy import units as u
 from astropy.wcs import utils
 
-startup_dprint(1, "imported WCS")
 warnings.simplefilter('ignore', category=FITSFixedWarning)
 
 def angular_dist_pos_angle(ra1, dec1, ra2, dec2):

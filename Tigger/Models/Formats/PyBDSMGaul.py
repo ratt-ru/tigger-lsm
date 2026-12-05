@@ -22,10 +22,13 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
+import logging
 import re
 
 import Tigger.Models.Formats
-from Tigger.Models.Formats import dprint, ASCII
+from Tigger.Models.Formats import ASCII
+
+log = logging.getLogger(__name__)
 
 """Loads a PyBDSM-format .gaul file. Gaul files are essentially ASCII tables with a very specific naming convention."""
 
@@ -55,7 +58,7 @@ def load(filename, freq0=None, **kw):
     'min_extent' is minimal source extent (in radians), above which a source will be treated as a Gaussian rather than a point component.
     """
     id = None
-    dprint(1, "importing PyBDSM gaul/srl file", filename)
+    log.info('importing PyBDSM gaul/srl file %s', filename)
     format = {}
     extension = filename.split(".")[-1]
     format_mapping = reference_format_mapping.copy()
@@ -67,14 +70,14 @@ def load(filename, freq0=None, **kw):
         m = re.match("# Reference frequency .*?([0-9.eE+-]+)\s*Hz", line)
         if m:
             freq0 = kw['freq0'] = freq0 or float(m.group(1))
-            dprint(2, "found reference frequency %g" % freq0)
+            log.debug('found reference frequency %g', freq0)
         elif re.match("#(\s*[\w:]+\s+)+", line) and line.find(id if id else "Gaus_id") > 0:
-            dprint(2, "found format string", line)
+            log.debug('found format string %s', line)
             # map known fields to their ASCII equivalents, the rest copy as custom float attributes with
             # a "pybdsm_" prefix
             for i, name in enumerate(line[1:].split()):
                 if name in format_mapping:
-                    dprint(2, "Field", format_mapping[name], name, "is column", i)
+                    log.debug('Field %s %s is column %s', format_mapping[name], name, i)
                     format[format_mapping[name]] = i
                 else:
                     format[":float:_pybdsm_%s" % name] = i

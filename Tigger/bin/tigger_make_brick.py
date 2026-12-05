@@ -40,10 +40,6 @@ DEG = math.pi / 180
 NATIVE = "Tigger"
 
 def main():
-    import Kittens.utils
-
-    _verbosity = Kittens.utils.verbosity(name="convert-model")
-
     Tigger.nuke_matplotlib()  # don't let the door hit you in the ass, sucka
 
     from Tigger.Tools import Imaging
@@ -91,6 +87,8 @@ while the brick itself will be added (as a FITS image component), and a new sky 
     parser.set_defaults(freq=None, padding=1, x_offset=0, y_offset=0, subset="all")
 
     (options, rem_args) = parser.parse_args()
+    from Tigger import verbosity
+    verbosity.configure(debug=options.verbose)
 
     # get filenames
     if len(rem_args) == 2:

@@ -22,6 +22,7 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
+import logging
 import math
 from math import cos, sin, asin, atan2, sqrt
 
@@ -31,7 +32,8 @@ import Tigger.Models.Formats
 from Tigger import Coordinates
 from Tigger.Models import ModelClasses
 from Tigger.Models import SkyModel
-from Tigger.Models.Formats import dprint, dprintf
+
+log = logging.getLogger(__name__)
 
 DEG = math.pi / 180
 ARCMIN = DEG / 60
@@ -67,7 +69,7 @@ def load(filename, center=None, **kw):
     """Imports an AIPS clean component list from FITS table
     """
     srclist = []
-    dprint(1, "importing AIPS clean component FITS table", filename)
+    log.info('importing AIPS clean component FITS table %s', filename)
     # read file
     ff = pyfits.open(filename)
 
@@ -95,7 +97,7 @@ def load(filename, center=None, **kw):
         src = SkyModel.Source('cc%d' % num, pos, flux)
         src.setAttribute('r', math.sqrt(l * l + m * m))
         srclist.append(src)
-    dprintf(2, "imported %d sources from file %s\n", len(srclist), filename)
+    log.debug('imported %d sources from file %s', len(srclist), filename)
     # create model
     model = ModelClasses.SkyModel(*srclist)
     # setup model center

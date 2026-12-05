@@ -22,9 +22,8 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
+import logging
 import sys
-
-import Kittens.config
 
 from Tigger.Models.Formats import load, save, listFormats
 
@@ -36,10 +35,7 @@ svn_revision_html = __version__
 
 matplotlib_nuked = False
 
-startup_dprint = startup_dprintf = lambda *dum: None
-_verbosity = Kittens.utils.verbosity(name="tigger")
-dprint = _verbosity.dprint
-dprintf = _verbosity.dprintf
+log = logging.getLogger(__name__)
 
 
 def import_pyfits():

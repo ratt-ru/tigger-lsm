@@ -65,10 +65,6 @@ def transfer_tags(fromlsm, lsm, output, tags, tolerance, tigger):
 
 
 def main():
-    import Kittens.utils
-
-    _verbosity = Kittens.utils.verbosity(name="convert-model")
-
     # find Tigger
     try:
         import Tigger
@@ -130,6 +126,8 @@ Saves the result to an LSM file given by -o/--output.
     parser.set_defaults()
 
     (options, rem_args) = parser.parse_args()
+    from Tigger import verbosity
+    verbosity.configure(debug=options.verbose)
 
     # get filenames
     if len(rem_args) < 2:

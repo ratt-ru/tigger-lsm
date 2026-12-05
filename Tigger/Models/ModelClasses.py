@@ -36,9 +36,7 @@ except ImportError:
 else:
     qt_available = True
 
-from Tigger import startup_dprint
 
-startup_dprint(1, "starting ModelClasses")
 
 DEG = 180 / math.pi
 
@@ -490,7 +488,6 @@ class FITSImage(Shape):
         return """%s %dx%d""" % (os.path.basename(self.filename), self.nx, self.ny)
 
 
-startup_dprint(1, "end of class defs")
 
 # populate dict of AllowedTypes with all classes defined so far
 globs = list(globals().items())
@@ -502,4 +499,3 @@ for name, val in globs:
         AllowedTypes[name] = val
 AllowedTypesTuple = tuple(AllowedTypes.values())
 
-startup_dprint(1, "end of ModelClasses")

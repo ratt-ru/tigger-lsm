@@ -96,10 +96,6 @@ def rotatelm(l0, m0, rotangle):
 
 
 def main():
-    import Kittens.utils
-
-    _verbosity = Kittens.utils.verbosity(name="convert-model")
-
     # find Tigger
     try:
         import Tigger
@@ -290,6 +286,8 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                         ref_freq=-1)
 
     (options, rem_args) = parser.parse_args()
+    from Tigger import verbosity
+    verbosity.configure(debug=options.debug)
     min_extent = (options.min_extent / 3600) * DEG
 
     if options.help_format:

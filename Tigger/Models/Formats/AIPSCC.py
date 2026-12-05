@@ -22,6 +22,7 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
+import logging
 import math
 from math import cos, sin, asin, atan2, sqrt
 
@@ -29,7 +30,9 @@ import Tigger.Models.Formats
 from Tigger import Coordinates
 from Tigger.Models import ModelClasses
 from Tigger.Models import SkyModel
-from Tigger.Models.Formats import dprint, dprintf
+from Tigger.verbosity import log_level
+
+log = logging.getLogger(__name__)
 
 ARCSEC = (math.pi / 180) / (60 * 60)
 
@@ -56,7 +59,7 @@ def load(filename, center=None, **kw):
     """Imports an AIPs clean component list file
     """
     srclist = []
-    dprint(1, "importing AIPS clean component table", filename)
+    log.info('importing AIPS clean component table %s', filename)
     # read file
     ff = open(filename)
 
@@ -68,7 +71,7 @@ def load(filename, center=None, **kw):
     for line in ff:
         linenum += 1
         # parse one line
-        dprint(4, "read line:", line)
+        log.log(log_level(4), 'read line: %s', line)
         ff = line.split()
         if len(ff) != 5:
             continue
@@ -90,7 +93,7 @@ def load(filename, center=None, **kw):
         src = SkyModel.Source('cc%d' % num, pos, flux)
         src.setAttribute('r', math.sqrt(l * l + m * m))
         srclist.append(src)
-    dprintf(2, "imported %d sources from file %s\n", len(srclist), filename)
+    log.debug('imported %d sources from file %s', len(srclist), filename)
     # create model
     model = ModelClasses.SkyModel(*srclist)
     # setup model center

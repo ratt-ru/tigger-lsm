@@ -22,6 +22,7 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
+import logging
 import math
 import re
 import sys
@@ -30,7 +31,9 @@ import Tigger.Models.Formats
 from Tigger import Coordinates
 from Tigger.Models import ModelClasses
 from Tigger.Models import SkyModel
-from Tigger.Models.Formats import dprint, dprintf
+from Tigger.verbosity import log_level
+
+log = logging.getLogger(__name__)
 
 DefaultDMSFormat = dict(name=0,
                         ra_h=1, ra_m=2, ra_s=3, dec_d=4, dec_m=5, dec_s=6,
@@ -102,7 +105,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
     'min_extent' is minimal source extent (in radians), above which a source will be treated as a Gaussian rather than a point component.
     """
     srclist = []
-    dprint(1, "importing ASCII DMS file", filename)
+    log.info('importing ASCII DMS file %s', filename)
     # brightest source and its coordinates
     maxbright = 0
     brightest_name = radec0 = None
@@ -144,7 +147,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
         if not linenum:
             if not format and line.startswith("#format:"):
                 format = line[len("#format:"):].strip()
-                dprint(1, "file contains format header:", format)
+                log.info('file contains format header: %s', format)
             # set default format
             if format is None:
                 format = DefaultDMSFormatString
@@ -212,7 +215,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
         try:
             # strip whitespace
             line = line.strip()
-            dprintf(4, "%s:%d: read line '%s'\n", filename, linenum, line)
+            log.log(log_level(4), "%s:%d: read line '%s'", filename, linenum, line)
             # skip empty or commented lines
             if not line or line[0] == '#':
                 continue
@@ -253,8 +256,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
                     # initialise from first source with a reference frequency
                     if freq0 is None:
                         freq0 = f0
-                        dprint(0, "Set default freq0 to %s "
-                                  "from source on line %s." % (f0, linenum))
+                        log.info('Set default freq0 to %s from source on line %s.', f0, linenum)
 
                 except IndexError:
                     f0 = None
@@ -288,7 +290,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
             else:
                 spi = [getval(x) for x, xerr in spi_fields]
                 spi_err = [getval(xerr) for x, xerr in spi_fields]
-                dprint(4, name, "spi is", spi, "err is", spi_err)
+                log.log(log_level(4), '%s spi is %s err is %s', name, spi, spi_err)
                 # if any higher-order spectral terms are specified, include them here but trim off all trailing zeroes
                 while spi and not spi[-1]:
                     del spi[-1]
@@ -343,7 +345,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
                         tagdict[tagname] = value
             # OK, now form up the source object
             # now create a source object
-            dprint(3, name, ra, dec, i, q, u, v)
+            log.log(log_level(3), '%s %s %s %s %s %s %s', name, ra, dec, i, q, u, v)
             src = SkyModel.Source(name, pos, flux, shape=shape, spectrum=spectrum, **tagdict)
             # get custom attributes
             for type_, attr, column in custom_attrs:
@@ -358,10 +360,10 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
                 brightest_name = src.name
                 radec0 = ra, dec
         except:
-            dprintf(0, "%s:%d: %s, skipping\n", filename, linenum, str(sys.exc_info()[1]))
+            log.info('%s:%d: %s, skipping', filename, linenum, str(sys.exc_info()[1]))
             if verbose:
                 raise
-    dprintf(2, "imported %d sources from file %s\n", len(srclist), filename)
+    log.debug('imported %d sources from file %s', len(srclist), filename)
     # create model
     model = ModelClasses.SkyModel(*srclist)
     if freq0 is not None:
@@ -370,7 +372,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
     model.setAttribute("ASCII_Format", format_str)
     # setup model center
     if center_on_brightest and radec0:
-        dprintf(2, "brightest source is %s (%g Jy) at %f,%f\n", brightest_name, maxbright, *radec0)
+        log.debug('brightest source is %s (%g Jy) at %f,%f', brightest_name, maxbright, *radec0)
         model.setFieldCenter(*radec0)
     # setup radial distances
     projection = Coordinates.Projection.SinWCS(*model.fieldCenter())
@@ -386,10 +388,10 @@ def save(model, filename, sources=None, format=None, **kw):
     """
     if sources is None:
         sources = model.sources
-    dprintf(2, "writing %d model sources to text file %s\n", len(sources), filename)
+    log.debug('writing %d model sources to text file %s', len(sources), filename)
     # create catalog parser based on either specified format, or the model format, or the default format
     format_str = format or getattr(model, 'ASCII_Format', DefaultDMSFormatString)
-    dprint(2, "format string is", format_str)
+    log.debug('format string is %s', format_str)
     # convert this into format dict
     fields = [[field, i] for i, field in enumerate(format_str.split())]
     if not fields:
@@ -425,7 +427,7 @@ def save(model, filename, sources=None, format=None, **kw):
     for src in sources:
         # only write points and gaussians
         if src.shape is not None and not isinstance(src.shape, ModelClasses.Gaussian):
-            dprint(3, "skipping source '%s': non-supported type '%s'" % (src.name, src.shape.typecode))
+            log.log(log_level(3), "skipping source '%s': non-supported type '%s'", src.name, src.shape.typecode)
             continue
         # prepare field values
         fval = ['0'] * nfields
@@ -509,7 +511,7 @@ def save(model, filename, sources=None, format=None, **kw):
         nsrc += 1
 
     ff.close()
-    dprintf(1, "wrote %d sources to file %s\n", nsrc, filename)
+    log.info('wrote %d sources to file %s', nsrc, filename)
 
 
 Tigger.Models.Formats.registerFormat("ASCII", load, "ASCII table", (".txt", ".lsm"), export_func=save)

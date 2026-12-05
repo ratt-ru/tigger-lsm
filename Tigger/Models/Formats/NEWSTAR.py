@@ -24,6 +24,7 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
+import logging
 import math
 import struct
 import time
@@ -35,7 +36,9 @@ import os.path
 import Tigger.Models.Formats
 from Tigger.Models import ModelClasses
 from Tigger.Models import SkyModel
-from Tigger.Models.Formats import dprint, dprintf
+from Tigger.verbosity import log_level
+
+log = logging.getLogger(__name__)
 
 
 def lm_ncp_to_radec(ra0, dec0, l, m):
@@ -93,9 +96,9 @@ def parseGFH(gfh):
     dattp = struct.unpack('B', gfh[128:129])[0]
     link1, link2 = struct.unpack('ii', gfh[152:160])
     ### the remaining info is not needed
-    dprint(1,
-           "read header type=%s, length=%d, version=%d, created=%s@%s, updated=%s@%s x %d, node name=%s, dattp=%d, link=%d,%d" %
-           (ftype, fhlen, fver, crdate, crtime, rrdate, rrtime, rcount, nname, dattp, link1, link2))
+    log.info('read header type=%s, length=%d, version=%d, created=%s@%s, updated=%s@%s x %d, '
+             'node name=%s, dattp=%d, link=%d,%d',
+             ftype, fhlen, fver, crdate, crtime, rrdate, rrtime, rcount, nname, dattp, link1, link2)
     return (ftype, fhlen, fver, crdate, crtime, rrdate, rrtime, rcount, nname)
 
 
@@ -115,9 +118,8 @@ def parseMDH(mdh):
     ### Model centre FRQ (MHz)
     freq0 *= 1e6
     ### the remaining is not needed
-    dprint(1,
-           "read model header maxlines=%d, pointer=%d, sources=%d, type=%d, epoch=%f RA=%f, DEC=%f (rad) Freq=%f Hz" %
-           (maxlin, modptr, nsources, mtype, mepoch, ra0, dec0, freq0))
+    log.info('read model header maxlines=%d, pointer=%d, sources=%d, type=%d, epoch=%f RA=%f, DEC=%f (rad) Freq=%f Hz',
+             maxlin, modptr, nsources, mtype, mepoch, ra0, dec0, freq0)
     return (maxlin, modptr, nsources, mtype, mepoch, ra0, dec0, freq0)
 
 
@@ -128,7 +130,7 @@ def load(filename, import_src=True, import_cc=True, min_extent=0, **kw):
     import_cc=False causes clean components to be omitted
     """
     srclist = []
-    dprint(1, "importing NEWSTAR file", filename)
+    log.info('importing NEWSTAR file %s', filename)
     # build the LSM from a NewStar .MDL model file
     # if only_cleancomp=True, only clean components are used to build the LSM
     # if no_cleancomp=True, no clean components are used to build the LSM
@@ -222,7 +224,7 @@ def load(filename, import_src=True, import_cc=True, min_extent=0, **kw):
         traceback.print_exc()
         raise TypeError("%s does not appear to be a valid NEWSTAR MDL file" % filename)
 
-    dprintf(2, "imported %d sources from file %s\n", len(srclist), filename)
+    log.debug('imported %d sources from file %s', len(srclist), filename)
     return ModelClasses.SkyModel(ra0=ra0, dec0=dec0, freq0=freq0, pbexp='max(cos(65*1e-9*fq*r)**6,.01)', *srclist)
 
 
@@ -233,7 +235,7 @@ def save(model, filename, freq0=None, sources=None, **kw):
     """
     if sources is None:
         sources = model.sources
-    dprintf(2, "writing %s model sources to NEWSTAR file\n", len(sources), filename)
+    log.debug('writing %d model sources to NEWSTAR file %s', len(sources), filename)
 
     ra0, dec0 = model.fieldCenter()
     freq0 = freq0 or model.refFreq()
@@ -276,7 +278,7 @@ def save(model, filename, freq0=None, sources=None, **kw):
         mdl = numpy.zeros(56, dtype=numpy.uint8)
 
         if src.shape and not isinstance(src.shape, ModelClasses.Gaussian):
-            dprint(3, "skipping source '%s': non-supported type '%s'" % (src.name, src.shape.typecode))
+            log.log(log_level(3), "skipping source '%s': non-supported type '%s'", src.name, src.shape.typecode)
             continue
 
         stI = src.flux.I
@@ -286,8 +288,8 @@ def save(model, filename, freq0=None, sources=None, **kw):
             if isinstance(lm, (tuple, list)) and len(lm) == 2:
                 l, m = lm
             else:
-                dprint(0,
-                       "warning: skipping source '%s' because its _lm_ncp attribute is malformed (tuple of 2 values expected)" % src.name)
+                log.info("warning: skipping source '%s' because its _lm_ncp attribute is malformed "
+                         "(tuple of 2 values expected)", src.name)
                 continue
         else:
             l, m = radec_to_lm_ncp(ra0, dec0, src.pos.ra, src.pos.dec)
@@ -339,7 +341,7 @@ def save(model, filename, freq0=None, sources=None, **kw):
     ff.seek(512)
     mdh.tofile(ff)
     ff.close()
-    dprintf(1, "wrote %d sources to file %s\n", nsrc, filename)
+    log.info('wrote %d sources to file %s', nsrc, filename)
 
 
 Tigger.Models.Formats.registerFormat("NEWSTAR", load, "NEWSTAR model file", (".mdl", ".MDL"), export_func=save)

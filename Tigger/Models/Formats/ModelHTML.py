@@ -23,13 +23,12 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 import traceback
+import logging
 from html.parser import HTMLParser
 
-import Kittens.utils
+from Tigger.verbosity import log_level
 
-_verbosity = Kittens.utils.verbosity(name="lsmhtml")
-dprint = _verbosity.dprint
-dprintf = _verbosity.dprintf
+log = logging.getLogger(__name__)
 
 from Tigger.Models import ModelClasses
 
@@ -98,10 +97,10 @@ class ModelIndexParser(HTMLParser):
         self.toplevel_objects = []
 
     def end(self):
-        dprintf(4, "end")
+        log.log(log_level(4), 'end')
 
     def handle_starttag(self, tag, attrs):
-        dprint(4, "start tag", tag, attrs)
+        log.log(log_level(4), 'start tag %s %s', tag, attrs)
         attrs = dict(attrs)
         # append tag to tag stack. Second element in tuple indicates whether
         # tag is associated with the start of an object definition
@@ -116,14 +115,14 @@ class ModelIndexParser(HTMLParser):
         mdlattr = attrs.get('mdlattr')
         # 'value' is a value. If this is set, then the object can be created from a string
         mdlval = attrs.get('mdlval')
-        dprintf(3, "model item type %s, attribute %s, inline value %s\n", mdltype, mdlattr, mdlval)
+        log.log(log_level(3), 'model item type %s, attribute %s, inline value %s', mdltype, mdlattr, mdlval)
         if mdlattr and not self.objstack:
-            dprintf(3, "WARNING: attribute %s at top level, ignoring\n", mdlattr)
+            log.log(log_level(3), 'WARNING: attribute %s at top level, ignoring', mdlattr)
             return
         # Now look up the class in our globals, or in ModelClasses
         typeobj = ModelClasses.AtomicTypes.get(mdltype) or ModelClasses.__dict__.get(mdltype)
         if not callable(typeobj):
-            dprintf(3, "WARNING: unknown object type %s, ignoring\n", mdltype)
+            log.log(log_level(3), 'WARNING: unknown object type %s, ignoring', mdltype)
             return
         # see if object value is inlined
         if mdlval is not None:
@@ -131,8 +130,8 @@ class ModelIndexParser(HTMLParser):
                 obj = typeobj(eval(mdlval))
             except:
                 traceback.print_exc()
-                dprintf(3, "WARNING: failed to create object of type %s from string value '%s', ignoring\n", mdltype,
-                        mdlval)
+                log.log(log_level(3), "WARNING: failed to create object of type %s from string value '%s', ignoring",
+                        mdltype, mdlval)
                 return
             self.add_object(mdlattr, obj)
         # else add object to stack and start accumulating attributes
@@ -144,11 +143,11 @@ class ModelIndexParser(HTMLParser):
             self.objstack.append([mdlattr, typeobj, [], {}])
 
     def handle_endtag(self, endtag):
-        dprint(4, "end tag", endtag)
+        log.log(log_level(4), 'end tag %s', endtag)
         # close all tags from top of stack, until we hit this one's start tag
         while self.tagstack:
             tag, nobj = self.tagstack.pop(-1)
-            dprint(4, "closing tag", tag)
+            log.log(log_level(4), 'closing tag %s', tag)
             # if tag corresponds to an object, create object
             if nobj is not None:
                 self.close_stack_object()
@@ -160,7 +159,7 @@ class ModelIndexParser(HTMLParser):
         # if no object stack, then object is a top-level container
         if not self.objstack:
             if attr:
-                dprintf(0, "WARNING: attribute %s at top level, ignoring\n", attr)
+                log.info('WARNING: attribute %s at top level, ignoring', attr)
                 return
             self.toplevel_objects.append(obj)
         # else  add object as attribute or argument of top container in the stack
@@ -182,7 +181,7 @@ class ModelIndexParser(HTMLParser):
                 obj = typeobj(*args, **kws)
         except:
             traceback.print_exc()
-            dprintf(0, "WARNING: failed to create object of type %s for attribute %s, ignoring\n", typeobj, mdlattr)
+            log.info('WARNING: failed to create object of type %s for attribute %s, ignoring', typeobj, mdlattr)
             return
         # add the object to model
         self.add_object(mdlattr, obj)

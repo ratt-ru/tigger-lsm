@@ -22,6 +22,7 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
+import logging
 import math
 import re
 import sys
@@ -30,7 +31,9 @@ import Tigger.Models.Formats
 from Tigger import Coordinates
 from Tigger.Models import ModelClasses
 from Tigger.Models import SkyModel
-from Tigger.Models.Formats import dprint, dprintf
+from Tigger.verbosity import log_level
+
+log = logging.getLogger(__name__)
 
 """
 The BBS sky model catalog file (*.cat, or *.catalog) is a human-readable text
@@ -116,9 +119,9 @@ class CatalogParser:
                 field = match.group(1)
                 self.field_default[field] = match.group(2)
             self.field_number[field] = num_field
-        dprint(2, "fields are", self.field_number)
-        dprint(2, "default values are", self.field_default)
-        dprint(2, "separators are", self.separators)
+        log.debug('fields are %s', self.field_number)
+        log.debug('default values are %s', self.field_default)
+        log.debug('separators are %s', self.separators)
 
     def defines(self, field):
         return field in self.field_number
@@ -127,7 +130,7 @@ class CatalogParser:
         """Parses one line. Returns None for empty or commented lines, else returns a CatalogLine object"""
         # strip whitespace
         line = line.strip()
-        dprintf(3, "read line %d: %s\n", linenum, line)
+        log.log(log_level(3), 'read line %d: %s', linenum, line)
         # skip empty or commented lines
         if not line or line[0] == '#':
             return None
@@ -140,7 +143,7 @@ class CatalogParser:
             fields.append(ff[0])
             line = ff[1]
         fields.append(line)
-        dprint(4, "line %d: " % linenum, fields)
+        log.log(log_level(4), 'line %d: %s', linenum, fields)
         return CatalogLine(self, fields)
 
     def newline(self):
@@ -206,7 +209,7 @@ def load(filename, freq0=None, center_on_brightest=False, **kw):
     else to the center of the first patch.
     """
     srclist = []
-    dprint(1, "importing BBS source table", filename)
+    log.info('importing BBS source table %s', filename)
     # read file
     ff = open(filename)
     # first line must be a format string: extract it
@@ -233,15 +236,15 @@ def load(filename, freq0=None, center_on_brightest=False, **kw):
         linenum += 1
         try:
             # parse one line
-            dprint(4, "read line:", line)
+            log.log(log_level(4), 'read line: %s', line)
             catline = parser.parse(line, linenum)
             if not catline:
                 continue
-            dprint(5, "line %d: " % linenum, catline.__dict__)
+            log.log(log_level(5), 'line %d: %s', linenum, catline.__dict__)
             # is it a patch record?
             patchname = getattr(catline, 'Patch', '')
             if not catline.Name:
-                dprintf(2, "%s:%d: patch %s\n", filename, linenum, patchname)
+                log.debug('%s:%d: patch %s', filename, linenum, patchname)
                 patches.append((patchname, catline.ra_rad, catline.dec_rad))
                 continue
             # form up name
@@ -298,20 +301,19 @@ def load(filename, freq0=None, center_on_brightest=False, **kw):
                 brightest_name = src.name
                 radec0 = catline.ra_rad, catline.dec_rad
         except:
-            dprintf(0, "%s:%d: %s, skipping\n", filename, linenum, str(sys.exc_info()[1]))
-    dprintf(2, "imported %d sources from file %s\n", len(srclist), filename)
+            log.info('%s:%d: %s, skipping', filename, linenum, str(sys.exc_info()[1]))
+    log.debug('imported %d sources from file %s', len(srclist), filename)
     # create model
     model = ModelClasses.SkyModel(*srclist)
     if ref_freq is not None:
         model.setRefFreq(ref_freq)
     # setup model center
     if center_on_brightest and radec0:
-        dprintf(2, "setting model centre to brightest source %s (%g Jy) at %f,%f\n", brightest_name, maxbright,
-                *radec0)
+        log.debug('setting model centre to brightest source %s (%g Jy) at %f,%f', brightest_name, maxbright, *radec0)
         model.setFieldCenter(*radec0)
     elif patches:
         name, ra, dec = patches[0]
-        dprintf(2, "setting model centre to first patch %s at %f,%f\n", name, ra, dec)
+        log.debug('setting model centre to first patch %s at %f,%f', name, ra, dec)
         model.setFieldCenter(ra, dec)
     # map patches to model tags
     model.setAttribute("BBS_Patches", patches)
@@ -328,11 +330,11 @@ def save(model, filename, sources=None, format=None, **kw):
     """Exports model to a BBS catalog file"""
     if sources is None:
         sources = model.sources
-    dprintf(2, "writing %d model sources to BBS file %s\n", len(sources), filename)
+    log.debug('writing %d model sources to BBS file %s', len(sources), filename)
     # create catalog parser based on either specified format, or the model format, or the default format
     format = format or getattr(model, 'BBS_Format',
                                "Name, Type, Patch, Ra, Dec, I, Q, U, V, ReferenceFrequency, SpectralIndexDegree='0', SpectralIndex:0='0.0', MajorAxis, MinorAxis, Orientation")
-    dprint(2, "format string is", format)
+    log.debug('format string is %s', format)
     parser = CatalogParser(format)
     # check for mandatory fields
     for field in "Name", "Type":
@@ -358,7 +360,7 @@ def save(model, filename, sources=None, format=None, **kw):
         elif isinstance(src.shape, ModelClasses.Gaussian):
             catline.Type = "GAUSSIAN"
         else:
-            dprint(3, "skipping source '%s': non-supported type '%s'" % (src.name, src.shape.typecode))
+            log.log(log_level(3), "skipping source '%s': non-supported type '%s'", src.name, src.shape.typecode)
             continue
         # name and patch
         name = src.name
@@ -392,7 +394,7 @@ def save(model, filename, sources=None, format=None, **kw):
         nsrc += 1
 
     ff.close()
-    dprintf(1, "wrote %d sources to file %s\n", nsrc, filename)
+    log.info('wrote %d sources to file %s', nsrc, filename)
 
 
 Tigger.Models.Formats.registerFormat("BBS", load, "BBS source catalog", (".cat", ".catalog"), export_func=save)

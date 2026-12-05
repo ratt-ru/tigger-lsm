@@ -110,8 +110,9 @@ an output image is not specified, makes a name for it automatically.""")
     from Tigger.Tools import Imaging
     from Tigger.Tools.Imaging import FWHM, DEG, ARCSEC
 
-    Imaging._verbosity.set_verbose(options.verbose)
-    Imaging._verbosity.enable_timestamps(options.timestamps)
+    from Tigger import verbosity
+    verbosity.configure(timestamps=options.timestamps)
+    verbosity.set_verbosity("imaging", options.verbose or 0)
 
     # read model and sort by apparent brightness
     # figure out input type
@@ -125,25 +126,25 @@ an output image is not specified, makes a name for it automatically.""")
     print("Reading %s (%s)" % (skymodel, input_doc))
     model = import_func(skymodel, format=options.format)
 
-    Imaging.dprintf(1, "Read %d sources from %s\n", len(model.sources), skymodel)
+    Imaging.log.info('Read %d sources from %s', len(model.sources), skymodel)
 
     sources = sorted(model.sources, key=lambda a: a.brightness(), reverse=True)
 
     # apply counts and flux scales
     if options.nsrc:
         sources = sources[:options.nsrc]
-        Imaging.dprintf(1, "Using %d brightest sources\n", len(sources))
+        Imaging.log.info('Using %d brightest sources', len(sources))
 
     if options.fluxscale != '1':
         if "," in options.fluxscale:
             scale, n = options.fluxscale.split(",", 1)
             scale = float(scale)
             n = int(n)
-            Imaging.dprintf(1, "Flux of %d brightest sources will be scaled by %f\n", n, scale)
+            Imaging.log.info('Flux of %d brightest sources will be scaled by %f', n, scale)
         else:
             scale = float(options.fluxscale)
             n = len(sources)
-            Imaging.dprintf(1, "Flux of all model sources will be scaled by %f\n", scale)
+            Imaging.log.info('Flux of all model sources will be scaled by %f', scale)
         for src in sources[:n]:
             src.flux.rescale(scale)
 
