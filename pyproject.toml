@@ -16,7 +16,11 @@ numpy = "*"
 scipy = "*"
 astropy = ">=5"
 python-casacore = "*"
-meqtrees-cattery = "^1.7.9"
+meqtrees-cattery = { version = "^1.7.9", optional = true }
+
+[tool.poetry.extras]
+# FITS primary beams in tigger-convert (--primary-beam with .fits patterns)
+beams = ["meqtrees-cattery"]
 
 [tool.poetry.scripts]
 tigger-convert = "Tigger.bin.tigger_convert:main"

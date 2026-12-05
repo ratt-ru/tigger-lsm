@@ -26,6 +26,11 @@ now from pip::
 
     $ pip install astro-tigger-lsm
 
+To use FITS primary beam patterns with ``tigger-convert --primary-beam``, install the
+optional MeqTrees Cattery dependency as well::
+
+    $ pip install 'astro-tigger-lsm[beams]'
+
 or from source::
 
     $ git clone https://github.com/ska-sa/tigger-lsm

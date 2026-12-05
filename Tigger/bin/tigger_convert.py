@@ -33,7 +33,6 @@ import traceback
 
 import numpy as np
 import os.path
-import Cattery.Siamese.OMS.Utils as Utils
 from Tigger.Coordinates import get_wcs_info
 
 # add brick
@@ -42,6 +41,17 @@ from astropy.io import fits
 DEG = math.pi / 180
 
 NATIVE = "Tigger"
+
+
+def substitute_pattern(filename_pattern, **substitutions):
+    """Substitutes $(key) and $key instances in filename_pattern with values from substitutions.
+    "$$" yields a literal "$". (Same semantics as Cattery.Siamese.OMS.Utils.substitute_pattern.)"""
+    filename = filename_pattern
+    # longest keys first, so that e.g. $REIM is not consumed by $RE; delimit substituted values
+    # with "\n" so that they don't create word boundaries for subsequent keys
+    for key, value in sorted(substitutions.items(), key=lambda kv: len(kv[0]), reverse=True):
+        filename = re.sub(r"\$(%s\b|\(%s\))" % (key, key), "\n" + value + "\n", filename)
+    return filename.replace("$$", "$").replace("\n", "")
 
 
 def Jones2Mueller_circular(J):
@@ -663,15 +673,19 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
 
             def make_beam_filename(filename_pattern, corr, reim):
                 """Makes beam filename for the given correlation and real/imaginary component (one of "re" or "im")"""
-                return Utils.substitute_pattern(filename_pattern,
-                                                corr=corr.lower(), xy=corr.lower(), CORR=corr.upper(), XY=corr.upper(),
-                                                reim=reim.lower(), REIM=reim.upper(), ReIm=reim.title(),
-                                                realimag=REALIMAG[reim].lower(), REALIMAG=REALIMAG[reim].upper(),
-                                                RealImag=REALIMAG[reim].title())
-
+                return substitute_pattern(filename_pattern,
+                                          corr=corr.lower(), xy=corr.lower(), CORR=corr.upper(), XY=corr.upper(),
+                                          reim=reim.lower(), REIM=reim.upper(), ReIm=reim.title(),
+                                          realimag=REALIMAG[reim].lower(), REALIMAG=REALIMAG[reim].upper(),
+                                          RealImag=REALIMAG[reim].title())
 
             # load beam interpolator
-            import Cattery.Siamese.OMS.InterpolatedBeams as InterpolatedBeams
+            try:
+                import Cattery.Siamese.OMS.InterpolatedBeams as InterpolatedBeams
+            except ImportError:
+                print("FITS primary beams require MeqTrees Cattery, which is not installed.")
+                print("Install it with: pip install 'astro-tigger-lsm[beams]'")
+                sys.exit(1)
 
             vbs = []
             for icorr, corr in enumerate(CORRS_XY if options.linear_pol else CORRS_RL):
