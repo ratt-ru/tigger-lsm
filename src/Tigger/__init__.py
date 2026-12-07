@@ -27,7 +27,7 @@ import sys
 
 from Tigger.Models.Formats import load, save, listFormats
 
-__version__ = "1.8.0"  # single source of truth: read by the build (tool.hatch.version)
+__version__ = "2.0.0rc1"  # single source of truth: read by the build (tool.hatch.version)
 
 release_string = __version__
 svn_revision_string = __version__
