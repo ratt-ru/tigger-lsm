@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -24,18 +23,31 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
+import math
 import re
 
 from . import PlotStyles
 from .ModelClasses import ModelItem
 from Tigger.Coordinates import angular_dist_pos_angle, DEG
 from functools import reduce
-import functools
+
+
+def primary_beam_function(expression):
+    """Compiles a primary beam expression into a function of (r, fq).
+
+    The expression is Python, in r (distance from the field centre, radians) and fq (frequency, Hz),
+    and may use the functions and constants of the math module, e.g. 'max(cos(65*1e-9*fq*r)**6,.01)'.
+    Raises an exception if it does not evaluate to a float at r=0, fq=1 GHz.
+    """
+    func = eval("lambda r, fq: " + expression, dict(vars(math)))
+    if not isinstance(func(0, 1e9), float):
+        raise TypeError("primary beam expression does not evaluate to a float")
+    return func
 
 
 class ModelTag(ModelItem):
     mandatory_attrs = ["name"]
-    optional_attrs = dict([(attr, None) for attr in PlotStyles.StyleAttributes])
+    optional_attrs = {attr: None for attr in PlotStyles.StyleAttributes}
 
 
 ModelTag.registerClass()
@@ -44,7 +56,7 @@ ModelTag.registerClass()
 class ModelTagSet(ModelItem):
     def __init__(self, *tags, **kws):
         ModelItem.__init__(self, **kws)
-        self.tags = dict([(tag.name, tag) for tag in tags])
+        self.tags = {tag.name: tag for tag in tags}
 
     def add(self, tag):
         """Adds a ModelTag object to the tag set"""
@@ -55,11 +67,7 @@ class ModelTagSet(ModelItem):
         return self.tags.setdefault(tagname, ModelTag(tagname))
 
     def getAll(self):
-        all = list(self.tags.values())
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        all.sort(key=cmp_to_key(lambda a, b: cmp(a.name(), b.name())))
-        return all
+        return sorted(self.tags.values(), key=lambda tag: tag.name())
 
     def addNames(self, names):
         """Ensures that ModelTag objects are initialized for all tagnames in names"""
@@ -111,8 +119,7 @@ class Source(ModelItem):
         iapp = getattr(self, 'Iapp', None)
         if iapp is not None:
             return iapp
-        else:
-            return getattr(self.flux, 'I', 0.)
+        return getattr(self.flux, 'I', 0.)
 
     def get_attr(self, attr, default=None):
         return getattr(self, attr, default)
@@ -126,7 +133,7 @@ class Source(ModelItem):
     getTag = get_attr
     setTag = ModelItem.setAttribute
 
-    class Grouping(object):
+    class Grouping:
         # show_plot settings
         NoPlot = 0
         Default = 1
@@ -233,7 +240,7 @@ class SkyModel(ModelItem):
     def setSources(self, sources, origin=None, recompute_r=False):
         # if recompute_r is True, recomputes the 'r' attribute for all sources
         self.sources = list(sources)
-        self._src_by_name = dict([(src.name, src) for src in self.sources])
+        self._src_by_name = {src.name: src for src in self.sources}
         if recompute_r:
             self.recomputeRadialDistance()
         self.scanTags()
@@ -251,10 +258,9 @@ class SkyModel(ModelItem):
     def __getitem__(self, key):
         if isinstance(key, (int, slice)):
             return self.sources[key]
-        elif isinstance(key, str):
+        if isinstance(key, str):
             return self.findSource(key)
-        else:
-            raise TypeError("cannot index SkyModel with key of type %s" % str(type(key)))
+        raise TypeError("cannot index SkyModel with key of type %s" % str(type(key)))
 
     def __setitem__(self, key, value):
         raise TypeError("cannot assign to items of SkyModel, use the setSources() method instead")
@@ -299,7 +305,7 @@ class SkyModel(ModelItem):
         self.groupings = [self.defgroup, self.curgroup, self.selgroup]
         # make groupings from available source types
         self._typegroups = {}
-        typecodes = list(set([src.typecode for src in self.sources]))
+        typecodes = list({src.typecode for src in self.sources})
         typecodes.sort()
         if len(typecodes) > 1:
             for code in typecodes:
@@ -340,9 +346,7 @@ class SkyModel(ModelItem):
         # get list of styles from  groupings to which this source belongs
         styles = [group.style for group in self.groupings if group.func(src)]
         # sort in order of priority (high apply to low apply)
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        styles.sort(key=cmp_to_key(lambda a, b: cmp(b.apply, a.apply)))
+        styles.sort(key=lambda st: st.apply, reverse=True)
         # "show_plot" attribute: if at least one group is showing explicitly, show
         # else if at least one group is hiding explicitly, hide
         # else use default setting
@@ -430,12 +434,10 @@ class SkyModel(ModelItem):
         if not selection or selection.lower() == "all":
             return self.sources
         # sort by brightness
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        srclist0 = sorted(self.sources, key=cmp_to_key(lambda a, b: cmp(b.brightness(), a.brightness())))
-        all = set([src.name for src in srclist0])
+        srclist0 = sorted(self.sources, key=lambda src: src.brightness(), reverse=True)
+        all = {src.name for src in srclist0}
         srcs = set()
-        for ispec, spec in enumerate(re.split("\s+|,", selection)):
+        for ispec, spec in enumerate(re.split(r"\s+|,", selection)):
             spec = spec.strip()
             if spec:
                 # if first spec is a negation, then implictly select all sources first

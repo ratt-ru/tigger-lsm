@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 
 #
 # % $Id$
@@ -26,6 +25,7 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
+import builtins
 import fnmatch
 import math
 import re
@@ -66,12 +66,6 @@ def transfer_tags(fromlsm, lsm, output, tags, tolerance, tigger):
 
 
 def main():
-    import Kittens.utils
-
-    _verbosity = Kittens.utils.verbosity(name="convert-model")
-    dprint = _verbosity.dprint
-    dprintf = _verbosity.dprintf
-
     # find Tigger
     try:
         import Tigger
@@ -133,6 +127,8 @@ Saves the result to an LSM file given by -o/--output.
     parser.set_defaults()
 
     (options, rem_args) = parser.parse_args()
+    from Tigger import verbosity
+    verbosity.configure(debug=options.verbose)
 
     # get filenames
     if len(rem_args) < 2:
@@ -258,7 +254,7 @@ Saves the result to an LSM file given by -o/--output.
         # Match either the SELTAG<>SELVAL, or the TAG=[TYPE:]VALUE, or the [+!/]TAG forms
         # If none match, assume the NAME form
         mselcomp = re.match("(?i)^([^=<>!.]+)(%s)([^dms]+)([dms])?" % "|".join(
-            [key.replace('.', '\.') for key in list(select_predicates.keys())]), arg)
+            [key.replace('.', r'\.') for key in list(select_predicates.keys())]), arg)
         mseltag = re.match("=(.+)$", arg)
         mset = re.match("^(.+)=((bool|int|str|float|complex):)?(.+)$", arg)
         msetbool = re.match("^([+!/])(.+)$", arg)
@@ -302,7 +298,7 @@ Saves the result to an LSM file given by -o/--output.
             # else some other type is specified -- use it to convert the value
             elif typename:
                 try:
-                    newval = getattr(globals()["__builtin__"], typename)(value)
+                    newval = getattr(builtins, typename)(value)  # typename is restricted by the regex above
                 except:
                     print("Can't parse \"%s\" as a value of type %s" % (value, typename))
                     sys.exit(2)

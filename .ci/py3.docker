@@ -22,7 +22,7 @@ RUN wget https://codeload.github.com/ska-sa/pyxis/tar.gz/refs/tags/v1.7.1 && \
 
 WORKDIR /code
 ADD . /code/tigger-lsm
-RUN pip install ./tigger-lsm numpy==$SYSNPVERSION
+RUN pip install './tigger-lsm[beams,casacore]' numpy==$SYSNPVERSION
 
 # basic install tests
 RUN pip install pynose owlcat

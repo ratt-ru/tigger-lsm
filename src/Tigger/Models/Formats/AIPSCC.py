@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id: BBS.py 8378 2011-08-30 15:18:30Z oms $
 #
@@ -23,22 +22,19 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
+import logging
 import math
-import sys
 from math import cos, sin, asin, atan2, sqrt
-
-from astropy.io import fits as pyfits
 
 import Tigger.Models.Formats
 from Tigger import Coordinates
 from Tigger.Models import ModelClasses
 from Tigger.Models import SkyModel
-from Tigger.Models.Formats import dprint, dprintf
+from Tigger.verbosity import log_level
 
-DEG = math.pi / 180
-ARCMIN = DEG / 60
-ARCSEC = ARCMIN / 60
+log = logging.getLogger(__name__)
+
+ARCSEC = (math.pi / 180) / (60 * 60)
 
 """
 Loads an AIPS-format clean component list
@@ -59,46 +55,45 @@ def lm_to_radec(l, m, ra0, dec0):
     return ra, dec
 
 
-_units = dict(DEG=DEG, DEGREE=DEG, DEGREES=DEG,
-              RAD=1, RADIAN=1, RADIANS=1,
-              ARCMIN=ARCMIN, ARCMINS=ARCMIN,
-              ARCSEC=ARCSEC, ARCSECS=ARCSEC
-              )
-
-
 def load(filename, center=None, **kw):
-    """Imports an AIPS clean component list from FITS table
+    """Imports an AIPs clean component list file
     """
     srclist = []
-    dprint(1, "importing AIPS clean component FITS table", filename)
+    log.info('importing AIPS clean component table %s', filename)
     # read file
-    ff = pyfits.open(filename)
+    ff = open(filename)
 
     if center is None:
-        hdr = ff[0].header
-        ra = hdr['CRVAL1'] * _units[hdr.get('CUNIT1', 'DEG').strip()]
-        dec = hdr['CRVAL2'] * _units[hdr.get('CUNIT2', 'DEG').strip()]
-
-        print("Using FITS image centre (%.4f, %.4f deg) as field centre" % (ra / DEG, dec / DEG))
-        center = ra, dec
+        raise ValueError("field centre must be specified")
 
     # now process file line-by-line
-    cclist = ff[1].data
-    hdr = ff[1].header
-    ux = _units[hdr.get('TUNIT2', 'DEG').strip()]
-    uy = _units[hdr.get('TUNIT3', 'DEG').strip()]
-    for num, ccrec in enumerate(cclist):
-        stokes_i, dx, dy = list(map(float, ccrec))
-        # convert dx/dy to real positions
-        l, m = sin(dx * ux), sin(dy * uy)
-        ra, dec = lm_to_radec(l, m, *center)
-        pos = ModelClasses.Position(ra, dec)
-        flux = ModelClasses.Flux(stokes_i)
+    linenum = 0
+    for line in ff:
+        linenum += 1
+        # parse one line
+        log.log(log_level(4), 'read line: %s', line)
+        ff = line.split()
+        if len(ff) != 5:
+            continue
+        try:
+            num = int(ff[0])
+            dx, dy, i, i_tot = list(map(float, ff[1:]))
+        except:
+            continue
+        try:
+            # convert dx/dy to real positions
+            l, m = sin(dx * ARCSEC), sin(dy * ARCSEC)
+            ra, dec = lm_to_radec(l, m, *center)
+            pos = ModelClasses.Position(ra, dec)
+        except Exception as exc:
+            print("CC %d: error converting coordinates (%s), skipping" % (num, str(exc)))
+            continue
+        flux = ModelClasses.Flux(i)
         # now create a source object
         src = SkyModel.Source('cc%d' % num, pos, flux)
         src.setAttribute('r', math.sqrt(l * l + m * m))
         srclist.append(src)
-    dprintf(2, "imported %d sources from file %s\n", len(srclist), filename)
+    log.debug('imported %d sources from file %s', len(srclist), filename)
     # create model
     model = ModelClasses.SkyModel(*srclist)
     # setup model center
@@ -111,4 +106,4 @@ def load(filename, center=None, **kw):
     return model
 
 
-Tigger.Models.Formats.registerFormat("AIPSCCFITS", load, "AIPS CC FITS model", (".fits", ".FITS", ".fts", ".FTS"))
+Tigger.Models.Formats.registerFormat("AIPSCC", load, "AIPS CC list", (".cc", ".CC"))

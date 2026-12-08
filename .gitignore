@@ -8,3 +8,6 @@ MANIFEST
 dist/
 test/bla.restored.fits
 test/bla.fits
+.coverage
+.coverage.*
+htmlcov/

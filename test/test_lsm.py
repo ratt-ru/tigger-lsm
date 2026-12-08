@@ -17,6 +17,16 @@ def run(command):
     except subprocess.CalledProcessError as exc:
         return exc.returncode, exc.output.strip().decode()
 
+def assert_fits_close(path, reference_path):
+    """Asserts two FITS images have identical headers and equal pixels to float32 precision.
+
+    Restored images are sums over sources, so their low bits depend on summation order;
+    a byte-for-byte comparison would fail on rounding alone."""
+    from astropy.io import fits
+    import numpy as np
+    assert fits.getheader(path) == fits.getheader(reference_path)
+    np.testing.assert_allclose(fits.getdata(path), fits.getdata(reference_path), rtol=0, atol=1e-4)
+
 def verify_output(output, *regexes):
     """Returns true if the output contains lines matching the regexes in sequence (possibly with other lines in between)"""
     regexes = list(regexes[::-1])
@@ -135,8 +145,7 @@ def test_convert(tmpdir: str = None):
     assert retcode == 0
     retcode, _ = run(f"""tigger-restore -f 3C147tmp.fits 3C147-HI6.refmodel.lsm.html {tmpdir}/restored1.fits""")
     assert retcode == 0
-    retcode, _ = run(f"""zdiff {tmpdir}/restored1.fits restored1-reference.fits.gz""")
-    assert retcode == 0
+    assert_fits_close(f"{tmpdir}/restored1.fits", "restored1-reference.fits.gz")
 
     print("Testing tigger-convert add-brick")
     retcode, _ = run(f"""tigger-convert 3C147-HI6.refmodel.lsm.html {tmpdir}/add-brick.lsm.html -f """
@@ -146,8 +155,7 @@ def test_convert(tmpdir: str = None):
     print("Testing tigger-restore")
     retcode, _ = run(f"""tigger-restore -f 3C147tmp.fits {tmpdir}/add-brick.lsm.html {tmpdir}/restored2.fits""")
     assert retcode == 0
-    retcode, _ = run(f"""zdiff {tmpdir}/restored2.fits restored2-reference.fits.gz""")
-    assert retcode == 0
+    assert_fits_close(f"{tmpdir}/restored2.fits", "restored2-reference.fits.gz")
 
     print("Test tigger-tag")
     retcode, _ = run(f"""tigger-tag 3C147-HI6.refmodel.lsm.html 'r<0.5d' inner=1 -o {tmpdir}/tmp.lsm.html -f """)
@@ -157,7 +165,6 @@ def test_convert(tmpdir: str = None):
     retcode, _ = run(f"""tigger-convert 3C147-HI6.refmodel.lsm.html {tmpdir}/3C147-HI6.refmodel.lsm.reg -f """)
     assert retcode == 0
 
-    return None
 
 if __name__ == '__main__':
     if len(sys.argv) > 1:

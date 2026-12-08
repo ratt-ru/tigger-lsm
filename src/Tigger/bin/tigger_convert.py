@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 
 #
 # % $Id$
@@ -26,6 +25,7 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
+import functools
 import glob
 import math
 import re
@@ -34,16 +34,25 @@ import traceback
 
 import numpy as np
 import os.path
-import Cattery.Siamese.OMS.Utils as Utils
 from Tigger.Coordinates import get_wcs_info
 
 # add brick
 from astropy.io import fits
-from astropy.wcs import WCS
 
 DEG = math.pi / 180
 
 NATIVE = "Tigger"
+
+
+def substitute_pattern(filename_pattern, **substitutions):
+    """Substitutes $(key) and $key instances in filename_pattern with values from substitutions.
+    "$$" yields a literal "$". (Same semantics as Cattery.Siamese.OMS.Utils.substitute_pattern.)"""
+    filename = filename_pattern
+    # longest keys first, so that e.g. $REIM is not consumed by $RE; delimit substituted values
+    # with "\n" so that they don't create word boundaries for subsequent keys
+    for key, value in sorted(substitutions.items(), key=lambda kv: len(kv[0]), reverse=True):
+        filename = re.sub(r"\$(%s\b|\(%s\))" % (key, key), "\n" + value + "\n", filename)
+    return filename.replace("$$", "$").replace("\n", "")
 
 
 def Jones2Mueller_circular(J):
@@ -88,12 +97,6 @@ def rotatelm(l0, m0, rotangle):
 
 
 def main():
-    import Kittens.utils
-
-    _verbosity = Kittens.utils.verbosity(name="convert-model")
-    dprint = _verbosity.dprint
-    dprintf = _verbosity.dprintf
-
     # find Tigger
     try:
         import Tigger
@@ -194,8 +197,9 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
     group.add_option("--center", type="string", metavar='COORDINATES',
                      help="Override coordinates of the nominal field center specified in the input model. Use the form " +
                           "\"Xdeg,Ydeg\" or \"Xdeg,Yrad\" to specify RA,Dec in degrees or radians, or else a " +
-                          "a pyrap.measures direction string of the form " + \
-                          "REF,C1,C2, for example \"j2000,1h5m0.2s,+30d14m15s\". See the pyrap.measures documentation for more details.")
+                          "a casacore.measures direction string of the form " +
+                          "REF,C1,C2, for example \"j2000,1h5m0.2s,+30d14m15s\" (requires python-casacore). " +
+                          "See the casacore.measures documentation for more details.")
     group.add_option("--refresh-r", action="store_true",
                      help="Recompute the 'r' (radial distance from center) attribute of each source based on the current field center.")
     group.add_option("--ref-freq", type="float", metavar="MHz",
@@ -284,6 +288,8 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                         ref_freq=-1)
 
     (options, rem_args) = parser.parse_args()
+    from Tigger import verbosity
+    verbosity.configure(debug=options.debug)
     min_extent = (options.min_extent / 3600) * DEG
 
     if options.help_format:
@@ -304,34 +310,27 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
     if options.newstar_app_to_int and options.newstar_int_to_app:
         parser.error("Can't use --newstar-app-to-int and --newstar-int-to-app together.")
 
-    global measures_dmdq
-    measures_dmdq = None
-
-
-    def pyrap_dmdq():
-        """Helper function: imports pyrap.measures, and returns dm,dq objects"""
-        global measures_dmdq
-        if measures_dmdq is None:
-            try:
-                import pyrap.measures
-                import pyrap.quanta
-            except:
-                traceback.print_exc()
-                print("Failed to import pyrap.measures, which is required by one of the options you specified.")
-                print("You probably need to install the 'pyrap' package for this to work.")
-                sys.exit(1)
-            measures_dmdq = pyrap.measures.measures(), pyrap.quanta
-        return measures_dmdq
+    @functools.lru_cache(maxsize=None)
+    def casacore_dmdq():
+        """Imports casacore (needed by some options only) and returns a measures object and casacore.quanta"""
+        try:
+            import casacore.measures
+            import casacore.quanta
+        except ImportError:
+            print("One of the options you specified requires python-casacore, which is not installed.")
+            print("Install it with: pip install 'astro-tigger-lsm[casacore]'")
+            sys.exit(1)
+        return casacore.measures.measures(), casacore.quanta
 
 
     def convert_coordinates(coords):
         """Converts a measures coordinate string into a ra,dec pair (radians at J2000)"""
-        match = re.match("^([\d.]+)(rad|deg|),([-]?[\d.]+)(rad|deg|)$", coords)
+        match = re.match(r"^([\d.]+)(rad|deg|),([-]?[\d.]+)(rad|deg|)$", coords)
         if match:
             ra = float(match.group(1))
             dec = float(match.group(3))
             return ra * (DEG if match.group(2) == "deg" else 1), dec * (DEG if match.group(4) == "deg" else 1)
-        dm, dq = pyrap_dmdq()
+        dm, dq = casacore_dmdq()
         try:
             coord_dir = dm.direction(*(coords.split(',')))
             coord_dir = dm.measure(coord_dir, 'j2000')
@@ -373,7 +372,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
     selections = []
     for selstr in (options.select or []):
         match = re.match("(?i)^([^=<>!.]+)(%s)([^dms]+)([dms])?" % "|".join(
-            [key.replace('.', '\.') for key in list(select_predicates.keys())]), selstr)
+            [key.replace('.', r'\.') for key in list(select_predicates.keys())]), selstr)
         if not match:
             parser.error("Malformed --select string '%s'." % selstr)
         try:
@@ -528,7 +527,6 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
             max_flux = float(input_hdu.data.max())
 
             wcs, refpix, refsky, ra_axis, dec_axis = get_wcs_info(hdr)
-            naxis = hdr["NAXIS"]
             if ra_axis is None or dec_axis is None:
                 print("Can't find RA and/or DEC axis in this FITS image")
                 sys.exit(1)
@@ -602,7 +600,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
     if options.recenter:
         print("Shifting model to new center %s" % options.recenter)
         ra0, dec0 = model.fieldCenter()
-        field_center = ra1, dec1 = recenter_radec
+        ra1, dec1 = recenter_radec
         ddec = dec1 - dec0
         cosd0, sind0 = math.cos(ddec), math.sin(ddec)
         for src in sources:
@@ -662,25 +660,25 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
             # Following code is nicked from Cattery/Siamese/OMS/pybeams_fits.py
             CORRS_XY = "xx", "xy", "yx", "yy"
             CORRS_RL = "rr", "rl", "lr", "ll"
-            REIM = "re", "im"
             REALIMAG = dict(re="real", im="imag")
 
 
 
             def make_beam_filename(filename_pattern, corr, reim):
                 """Makes beam filename for the given correlation and real/imaginary component (one of "re" or "im")"""
-                return Utils.substitute_pattern(filename_pattern,
-                                                corr=corr.lower(), xy=corr.lower(), CORR=corr.upper(), XY=corr.upper(),
-                                                reim=reim.lower(), REIM=reim.upper(), ReIm=reim.title(),
-                                                realimag=REALIMAG[reim].lower(), REALIMAG=REALIMAG[reim].upper(),
-                                                RealImag=REALIMAG[reim].title())
+                return substitute_pattern(filename_pattern,
+                                          corr=corr.lower(), xy=corr.lower(), CORR=corr.upper(), XY=corr.upper(),
+                                          reim=reim.lower(), REIM=reim.upper(), ReIm=reim.title(),
+                                          realimag=REALIMAG[reim].lower(), REALIMAG=REALIMAG[reim].upper(),
+                                          RealImag=REALIMAG[reim].title())
 
-
-            """Makes beam interpolator node for the given filename pattern."""
-            filename_real = []
-            filename_imag = []
             # load beam interpolator
-            import Cattery.Siamese.OMS.InterpolatedBeams as InterpolatedBeams
+            try:
+                import Cattery.Siamese.OMS.InterpolatedBeams as InterpolatedBeams
+            except ImportError:
+                print("FITS primary beams require MeqTrees Cattery, which is not installed.")
+                print("Install it with: pip install 'astro-tigger-lsm[beams]'")
+                sys.exit(1)
 
             vbs = []
             for icorr, corr in enumerate(CORRS_XY if options.linear_pol else CORRS_RL):
@@ -704,10 +702,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
 
         else:  # else, assume pb is an expession
             try:
-                pbexp = eval('lambda r,fq:' + pb)
-                dum = pbexp(0, 1e+9);  # evaluate at r=0 and 1 GHz as a test
-                if not isinstance(dum, float):
-                    raise TypeError("does not evaluate to a float")
+                pbexp = Tigger.Models.SkyModel.primary_beam_function(pb)
             except Exception as exc:
                 print("Bad primary beam expression '%s': %s" % (pb, str(exc)))
                 sys.exit(1)
@@ -758,9 +753,9 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                                 ms_field = [(ms, field) for ms in glob.glob(msname + "/SUBMSS/*") if os.path.isdir(ms)]
                             else:
                                 ms_field = [[msname, 0]]
-                    from pyrap.tables import table
+                    dm, dq = casacore_dmdq()  # exits with a hint if casacore is missing
+                    from casacore.tables import table
 
-                    dm, dq = pyrap_dmdq()
                     pas = []
                     zenith = dm.direction('AZEL', '0deg', '90deg')
                     for ms, field in ms_field:
@@ -897,7 +892,6 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                                 spiBg = (gxx * gxx.conj() + gyy * gyy.conj()).real
                                 spiBg = spiBg[:, 0, :]
                                 # power law fit
-                                logbg1 = np.log10(spiBg)
                                 logbg = np.log10(spiBg.mean(axis=0))
                                 logfreq = np.log10(freqgrid)
                                 fitfunc = lambda p, x: p[0] + p[1] * x
@@ -905,22 +899,19 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
                                 pinit = [10 ** logbg[0], 0.]
                                 if np.isinf(logbg).sum() > 0:
                                     spi = 0.
-                                    amp0 = spiBg[0, 0]
                                 else:
                                     out = scipy.optimize.leastsq(errfunc, pinit, args=(logfreq, logbg))
                                     spi = out[0][1]
-                                    amp0 = 10. ** out[0][0]
 
                                 # look for Spectral Index in spi attribute
                                 # if no spectrum: add a SpectralIndex class to the source
                                 # else: add spectral index from PB to SI (int-to-app), subtract (app-to-int)
                                 if src_spectrum is None:
-                                    setattr(src, 'spectrum', Tigger.Models.ModelClasses.SpectralIndex(spi, beamRefFreq))
+                                    src.spectrum = Tigger.Models.ModelClasses.SpectralIndex(spi, beamRefFreq)
                                 else:
                                     ispiVal = getattr(src_spectrum, 'spi', None)
-                                    setattr(src, 'spectrum', Tigger.Models.ModelClasses.SpectralIndex(ispiVal - spi,
-                                                                                                      beamRefFreq) if options.app_to_int else Tigger.Models.ModelClasses.SpectralIndex(
-                                        ispiVal + spi, beamRefFreq))
+                                    new_spi = ispiVal - spi if options.app_to_int else ispiVal + spi
+                                    src.spectrum = Tigger.Models.ModelClasses.SpectralIndex(new_spi, beamRefFreq)
 
                         if options.verbose:
                             print(("%s: beamgain" % src.name), bg, "spi", spi, "clipped" if nobeam else "")
@@ -951,9 +942,7 @@ is a Tigger model (-f switch must be specified to allow overwriting), or else a 
         print("Renaming sources using the COPART convention")
         typecodes = dict(Gau="G", FITS="F")
         # sort sources by decreasing flux
-        from past.builtins import cmp
-        from functools import cmp_to_key
-        sources = sorted(sources, key=cmp_to_key(lambda a, b: cmp(b.brightness(), a.brightness())))
+        sources = sorted(sources, key=lambda src: src.brightness(), reverse=True)
         projection = Coordinates.Projection.SinWCS(*model.fieldCenter())
         # work out source clusters
         l = np.zeros(len(sources), float)

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 #
 # % $Id$
@@ -25,10 +24,9 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
-from __future__ import print_function, division, absolute_import
+import logging
 import math
 import struct
-import sys
 import time
 import traceback
 
@@ -38,7 +36,9 @@ import os.path
 import Tigger.Models.Formats
 from Tigger.Models import ModelClasses
 from Tigger.Models import SkyModel
-from Tigger.Models.Formats import dprint, dprintf
+from Tigger.verbosity import log_level
+
+log = logging.getLogger(__name__)
 
 
 def lm_ncp_to_radec(ra0, dec0, l, m):
@@ -73,32 +73,37 @@ def radec_to_lm_ncp(ra0, dec0, ra, dec):
     return (l, m)
 
 
+def _header_str(field):
+    """Decodes a fixed-width, NUL-padded ASCII header field"""
+    return field.tobytes().decode("ascii", "replace").rstrip("\0")
+
+
 def parseGFH(gfh):
     """Parses the GFH (general file header?) structure at the beginning of the file"""
     ## type
-    ftype = gfh[0:4].tostring()
+    ftype = _header_str(gfh[0:4])
     ## length & version
     fhlen, fver = struct.unpack('ii', gfh[4:12])
     ### creation date
-    crdate = gfh[12:23].tostring()
+    crdate = _header_str(gfh[12:23])
     ### creation time
-    crtime = gfh[23:28].tostring()
+    crtime = _header_str(gfh[23:28])
     ### revision date
-    rrdate = gfh[28:39].tostring()
+    rrdate = _header_str(gfh[28:39])
     ### revision time
-    rrtime = gfh[39:44].tostring()
+    rrtime = _header_str(gfh[39:44])
     ### revision count
     rcount = struct.unpack('i', gfh[44:48])
     rcount = rcount[0]
     ### node name
-    nname = gfh[48:128].tostring()
+    nname = _header_str(gfh[48:128])
     ### types
     dattp = struct.unpack('B', gfh[128:129])[0]
     link1, link2 = struct.unpack('ii', gfh[152:160])
     ### the remaining info is not needed
-    dprint(1,
-           "read header type=%s, length=%d, version=%d, created=%s@%s, updated=%s@%s x %d, node name=%s, dattp=%d, link=%d,%d" %
-           (ftype, fhlen, fver, crdate, crtime, rrdate, rrtime, rcount, nname, dattp, link1, link2))
+    log.info('read header type=%s, length=%d, version=%d, created=%s@%s, updated=%s@%s x %d, '
+             'node name=%s, dattp=%d, link=%d,%d',
+             ftype, fhlen, fver, crdate, crtime, rrdate, rrtime, rcount, nname, dattp, link1, link2)
     return (ftype, fhlen, fver, crdate, crtime, rrdate, rrtime, rcount, nname)
 
 
@@ -118,9 +123,8 @@ def parseMDH(mdh):
     ### Model centre FRQ (MHz)
     freq0 *= 1e6
     ### the remaining is not needed
-    dprint(1,
-           "read model header maxlines=%d, pointer=%d, sources=%d, type=%d, epoch=%f RA=%f, DEC=%f (rad) Freq=%f Hz" %
-           (maxlin, modptr, nsources, mtype, mepoch, ra0, dec0, freq0))
+    log.info('read model header maxlines=%d, pointer=%d, sources=%d, type=%d, epoch=%f RA=%f, DEC=%f (rad) Freq=%f Hz',
+             maxlin, modptr, nsources, mtype, mepoch, ra0, dec0, freq0)
     return (maxlin, modptr, nsources, mtype, mepoch, ra0, dec0, freq0)
 
 
@@ -131,7 +135,7 @@ def load(filename, import_src=True, import_cc=True, min_extent=0, **kw):
     import_cc=False causes clean components to be omitted
     """
     srclist = []
-    dprint(1, "importing NEWSTAR file", filename)
+    log.info('importing NEWSTAR file %s', filename)
     # build the LSM from a NewStar .MDL model file
     # if only_cleancomp=True, only clean components are used to build the LSM
     # if no_cleancomp=True, no clean components are used to build the LSM
@@ -152,7 +156,7 @@ def load(filename, import_src=True, import_cc=True, min_extent=0, **kw):
         ## temp dict to hold unique nodenames
         unamedict = {}
         ### Models -- 56 bytes
-        for ii in range(0, nsources):
+        for ii in range(nsources):
             mdl = numpy.fromfile(ff, dtype=numpy.uint8, count=56)
 
             ### source parameters
@@ -225,7 +229,7 @@ def load(filename, import_src=True, import_cc=True, min_extent=0, **kw):
         traceback.print_exc()
         raise TypeError("%s does not appear to be a valid NEWSTAR MDL file" % filename)
 
-    dprintf(2, "imported %d sources from file %s\n", len(srclist), filename)
+    log.debug('imported %d sources from file %s', len(srclist), filename)
     return ModelClasses.SkyModel(ra0=ra0, dec0=dec0, freq0=freq0, pbexp='max(cos(65*1e-9*fq*r)**6,.01)', *srclist)
 
 
@@ -236,7 +240,7 @@ def save(model, filename, freq0=None, sources=None, **kw):
     """
     if sources is None:
         sources = model.sources
-    dprintf(2, "writing %s model sources to NEWSTAR file\n", len(sources), filename)
+    log.debug('writing %d model sources to NEWSTAR file %s', len(sources), filename)
 
     ra0, dec0 = model.fieldCenter()
     freq0 = freq0 or model.refFreq()
@@ -255,9 +259,10 @@ def save(model, filename, freq0=None, sources=None, **kw):
     gfh = numpy.zeros(512, dtype=numpy.uint8)
     datestr = time.strftime("%d-%m-%Y")
     timestr = time.strftime("%H:%M")
-    struct.pack_into("4sii11s5s11s5si80sB", gfh, 0, ".MDL", 512, 1,
-                     datestr, timestr, datestr, timestr, 0,
-                     os.path.splitext(os.path.basename(filename))[0], 6);  # 6=datatype
+    nodename = os.path.splitext(os.path.basename(filename))[0]
+    struct.pack_into("4sii11s5s11s5si80sB", gfh, 0, b".MDL", 512, 1,
+                     datestr.encode(), timestr.encode(), datestr.encode(), timestr.encode(), 0,
+                     nodename.encode("ascii", "replace"), 6)  # 6=datatype
     # link1/link2 gives the header size actually
     struct.pack_into("ii", gfh, 152, 512, 512)
     gfh.tofile(ff)
@@ -279,7 +284,7 @@ def save(model, filename, freq0=None, sources=None, **kw):
         mdl = numpy.zeros(56, dtype=numpy.uint8)
 
         if src.shape and not isinstance(src.shape, ModelClasses.Gaussian):
-            dprint(3, "skipping source '%s': non-supported type '%s'" % (src.name, src.shape.typecode))
+            log.log(log_level(3), "skipping source '%s': non-supported type '%s'", src.name, src.shape.typecode)
             continue
 
         stI = src.flux.I
@@ -289,8 +294,8 @@ def save(model, filename, freq0=None, sources=None, **kw):
             if isinstance(lm, (tuple, list)) and len(lm) == 2:
                 l, m = lm
             else:
-                dprint(0,
-                       "warning: skipping source '%s' because its _lm_ncp attribute is malformed (tuple of 2 values expected)" % src.name)
+                log.info("warning: skipping source '%s' because its _lm_ncp attribute is malformed "
+                         "(tuple of 2 values expected)", src.name)
                 continue
         else:
             l, m = radec_to_lm_ncp(ra0, dec0, src.pos.ra, src.pos.dec)
@@ -342,7 +347,7 @@ def save(model, filename, freq0=None, sources=None, **kw):
     ff.seek(512)
     mdh.tofile(ff)
     ff.close()
-    dprintf(1, "wrote %d sources to file %s\n", nsrc, filename)
+    log.info('wrote %d sources to file %s', nsrc, filename)
 
 
 Tigger.Models.Formats.registerFormat("NEWSTAR", load, "NEWSTAR model file", (".mdl", ".MDL"), export_func=save)

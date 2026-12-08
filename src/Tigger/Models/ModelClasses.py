@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -23,7 +22,6 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 import copy
 import math
 
@@ -35,13 +33,10 @@ try:
     from PyQt5.Qt import pyqtSignal
 except ImportError:
     qt_available = False
-    pass
 else:
     qt_available = True
 
-from Tigger import startup_dprint
 
-startup_dprint(1, "starting ModelClasses")
 
 DEG = 180 / math.pi
 
@@ -65,7 +60,7 @@ if qt_available:
             QObject.__init__(self)
 
 
-class ModelItem(object):
+class ModelItem:
     """ModelItem is a base class for all model items. ModelItem provides functions
     for saving, loading, and initializing items, using class attributes that describe the
     item's structure.
@@ -170,6 +165,7 @@ class ModelItem(object):
             self._signaller.changeGroupingVisibility.emit(*args)
 
     def registerClass(classobj):
+        global AllowedTypesTuple
         if not isinstance(classobj, type):
             raise TypeError("registering invalid class object: %s" % classobj)
         globals()[classobj.__name__] = classobj
@@ -219,8 +215,7 @@ class ModelItem(object):
     def copy(self, deep=True):
         if deep:
             return copy.deepcopy(self)
-        else:
-            return self.__copy__()
+        return self.__copy__()
 
     def strAttributes(self, sep=",", label=True,
                       float_format="%.2g", complex_format="%.2g%+.2gj"):
@@ -493,7 +488,6 @@ class FITSImage(Shape):
         return """%s %dx%d""" % (os.path.basename(self.filename), self.nx, self.ny)
 
 
-startup_dprint(1, "end of class defs")
 
 # populate dict of AllowedTypes with all classes defined so far
 globs = list(globals().items())
@@ -505,4 +499,3 @@ for name, val in globs:
         AllowedTypes[name] = val
 AllowedTypesTuple = tuple(AllowedTypes.values())
 
-startup_dprint(1, "end of ModelClasses")

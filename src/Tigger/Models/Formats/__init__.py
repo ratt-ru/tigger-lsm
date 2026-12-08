@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -23,15 +22,11 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 import importlib
+import logging
 import traceback
 
-import Kittens.utils
-
-_verbosity = Kittens.utils.verbosity(name="lsmformats")
-dprint = _verbosity.dprint
-dprintf = _verbosity.dprintf
+log = logging.getLogger(__name__)
 
 Formats = {}
 _FormatList = []

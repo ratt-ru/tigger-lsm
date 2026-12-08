@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-# -*- coding: utf-8 -*-
 
 #
 # % $Id$
@@ -25,23 +23,18 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
+import logging
 import math
 
-import Kittens.utils
-# init debug printing
-import Kittens.utils
 import numpy as np
 from astropy.io import fits as pyfits
-from scipy.ndimage.filters import convolve
-from scipy.ndimage.interpolation import map_coordinates
+from scipy.ndimage import convolve, map_coordinates
 
 from . import FITSHeaders
 from Tigger.Coordinates import Projection
+from Tigger.verbosity import log_level
 
-_verbosity = Kittens.utils.verbosity(name="imaging")
-dprint = _verbosity.dprint
-dprintf = _verbosity.dprintf
+log = logging.getLogger(__name__)
 
 # conversion factors from radians
 DEG = 180 / math.pi
@@ -60,14 +53,14 @@ def fitPsf(filename, cropsize=None):
     psf = pyfits.open(filename)[0]
     hdr = psf.header
     psf = psf.data
-    dprintf(2, "Read PSF of shape %s from file %s\n", psf.shape, filename)
+    log.debug('Read PSF of shape %s from file %s', psf.shape, filename)
     # remove stokes and freq axes
     if len(psf.shape) == 4:
         psf = psf[0, 0, :, :]
     elif len(psf.shape) == 3:
         psf = psf[0, :, :]
     else:
-        raise RuntimeError("illegal PSF shape %s" + psf.shape)
+        raise RuntimeError("illegal PSF shape %s" % (psf.shape,))
     nx, ny = psf.shape
     # crop the central region
     if cropsize:
@@ -82,17 +75,16 @@ def fitPsf(filename, cropsize=None):
         iy = np.where(psf[nx // 2, :] < 0)[0]
         iy0 = max(iy[iy < ny // 2])
         iy1 = min(iy[iy > ny // 2])
-        print(ix0, ix1, iy0, iy1)
+        log.debug('Auto-cropped PSF to [%d:%d, %d:%d]', ix0, ix1, iy0, iy1)
         psf = psf[ix0:ix1, iy0:iy1]
     psf[psf < 0] = 0
 
     # estimate gaussian parameters, then fit
     from . import gaussfitter2
     parms0 = gaussfitter2.moments(psf, circle=0, rotate=1, vheight=0)
-    print(parms0)
-    dprint(2, "Estimated parameters are", parms0)
+    log.debug('Estimated parameters are %s', parms0)
     parms = gaussfitter2.gaussfit(psf, None, parms0, autoderiv=1, return_all=0, circle=0, rotate=1, vheight=0)
-    dprint(0, "Fitted parameters are", parms)
+    log.info('Fitted parameters are %s', parms)
 
     # now swap x and y around, since our axes are in reverse order
     ampl, y0, x0, sy, sx, rot = parms
@@ -108,8 +100,8 @@ def fitPsf(filename, cropsize=None):
         rot -= 90
     rot %= 180
 
-    dprintf(1, "Fitted gaussian PSF FWHM of %f x %f pixels (%f x %f arcsec), PA %f deg\n", sx * FWHM, sy * FWHM,
-            sx_rad * FWHM * ARCSEC, sy_rad * FWHM * ARCSEC, rot)
+    log.info('Fitted gaussian PSF FWHM of %f x %f pixels (%f x %f arcsec), PA %f deg',
+             sx * FWHM, sy * FWHM, sx_rad * FWHM * ARCSEC, sy_rad * FWHM * ARCSEC, rot)
 
     return sx_rad, sy_rad, rot / DEG
 
@@ -250,7 +242,7 @@ def getImageCube(fitshdu, filename="", extra_axes=None):
     return data.reshape(shape), stokes_names, extra_axes, remove_axes_ctype
 
 
-class ImageResampler(object):
+class ImageResampler:
     """This class resamples images from one projection ("source") to another ("target")."""
 
     def __init__(self, sproj, tproj, sl, sm, tl, tm):
@@ -285,7 +277,7 @@ class ImageResampler(object):
         ty2 = min(len(tm), int(math.floor(ty2 + 1)))
         tl = tl[tx1:tx2]
         tm = tm[ty1:ty2]
-        dprint(4, "overlap target pixels are %d:%d and %d:%d" % (tx1, tx2, ty1, ty2))
+        log.log(log_level(4), 'overlap target pixels are %d:%d and %d:%d', tx1, tx2, ty1, ty2)
 
         #### The code below works but can be very slow  (~minutes) when doing large images, because of WCS
         ## make target lm matrix
@@ -317,7 +309,7 @@ class ImageResampler(object):
         tmat[1, ...] = t00[1] + (tmnorm * (t1y[1] - t00[1]))[np.newaxis, :] + (tlnorm * (t1x[1] - t00[1]))[:,
                                                                                  np.newaxis]
 
-        dprint(4, "setting up slices")
+        log.log(log_level(4), 'setting up slices')
         # ok, now find pixels in tmat that are within the source image extent
         tmask = (sl[0] <= tmat[0, ...]) & (tmat[0, ...] <= sl[-1]) & (sm[0] <= tmat[1, ...]) & (tmat[1, ...] <= sm[-1])
         # find extents along target's l and m axis
@@ -332,7 +324,7 @@ class ImageResampler(object):
         ix0, ix1 = tmask_l[0], tmask_l[-1] + 1
         iy0, iy1 = tmask_m[0], tmask_m[-1] + 1
         self._target_slice = slice(ix0 + tx1, ix1 + tx1), slice(iy0 + ty1, iy1 + ty1)
-        dprint(4, "slices are", ix0, ix1, iy0, iy1)
+        log.log(log_level(4), 'slices are %s %s %s %s', ix0, ix1, iy0, iy1)
         # make [2,nx,ny] array of interpolation coordinates
         self._target_coords = tmat[:, ix0:ix1, iy0:iy1]
 
@@ -342,8 +334,7 @@ class ImageResampler(object):
     def __call__(self, image):
         if self._target_slice[0] is None:
             return 0
-        else:
-            return map_coordinates(image, self._target_coords)
+        return map_coordinates(image, self._target_coords)
 
 
 def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primary_beam=None, apply_beamgain=False,
@@ -365,7 +356,7 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
     naxis = len(data.shape)
     nx = data.shape[0]
     ny = data.shape[1]
-    dprintf(1, "Read image of shape %s\n", data.shape)
+    log.info('Read image of shape %s', data.shape)
 
     # Now we make "indexer" tuples. These use the np.newarray index to turn elementary vectors into
     # full arrays of the same number of dimensions as 'data' (data can be 2-, 3- or 4-dimensional, so we need
@@ -395,8 +386,8 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
     nstokes = len(stokes)
     stokes_vec = np.zeros((nstokes,))
     stokes_indexer = make_axis_indexer(2)
-    dprint(2, "Stokes are", stokes)
-    dprint(2, "Stokes indexing vector is", stokes_indexer)
+    log.debug('Stokes are %s', stokes)
+    log.debug('Stokes indexing vector is %s', stokes_indexer)
     # get pixel sizes, in radians
     # gmaj != 0: use gaussian. Estimate PSF box size. We want a +/-5 sigma box
     if gmaj > 0:
@@ -414,19 +405,19 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
         # get normalized intensity, if spectral info is available
         if freq is not None and getattr(src, 'spectrum', None):
             ni = src.spectrum.normalized_intensity(freq)
-            dprintf(3, "Source %s: normalized spectral intensity is %f\n", src.name, ni)
+            log.log(log_level(3), 'Source %s: normalized spectral intensity is %f', src.name, ni)
         else:
             ni = 1
         #  multiply that by PB gain, if given
         if ignore_nobeam or not getattr(src, 'nobeam', False):
             if apply_beamgain and hasattr(src, 'beamgain'):
-                ni *= getattr(src, 'beamgain')
+                ni *= src.beamgain
             elif primary_beam:
                 r = getattr(src, 'r', None)
                 if r is not None:
                     pb = primary_beam(r, freq)
                     ni *= pb
-                dprintf(3, "Source %s: r=%g pb=%f, normalized intensity is %f\n", src.name, r, pb, ni)
+                log.log(log_level(3), 'Source %s: r=%g pb=%f, normalized intensity is %f', src.name, r, pb, ni)
         # process point sources
         if src.typecode in ('pnt', 'Gau'):
             # pixel coordinates of source
@@ -434,7 +425,7 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
             # form up stokes vector
             for i, st in enumerate(stokes):
                 stokes_vec[i] = getattr(src.flux, st, 0) * ni
-            dprintf(3, "Source %s, %s Jy, at pixel %f,%f\n", src.name, stokes_vec, xsrc, ysrc)
+            log.log(log_level(3), 'Source %s, %s Jy, at pixel %f,%f', src.name, stokes_vec, xsrc, ysrc)
             # for gaussian sources, convolve with beam
             if src.typecode == 'Gau':
                 pa0 = src.shape.pa + math.pi / 2  # convert PA from N->E to conventional W->N
@@ -457,7 +448,7 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
             if ex > 0 or ey > 0:
                 # work out restoring box
                 box_radius = 5 * (max(ex, ey)) / min(abs(proj.xscale), abs(proj.yscale))
-                dprintf(2, "Will use a box of radius %f pixels for restoration\n", box_radius)
+                log.debug('Will use a box of radius %f pixels for restoration', box_radius)
                 cos_pa = math.cos(pa)
                 sin_pa = math.sin(-pa)  # rotation is N->E, so swap the sign
                 # pixel coordinates of box around source in which we evaluate the gaussian
@@ -507,7 +498,7 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
             if model.shape[:2] == data.shape[:2] and modelproj == proj:
                 model_resampler = lambda x: x
                 data_x_slice = data_y_slice = slice(None)
-                dprintf(3, "Source %s: same resolution as output, no interpolation needed\n", src.shape.filename)
+                log.log(log_level(3), 'Source %s: same resolution as output, no interpolation needed', src.shape.filename)
             # else make a resampler engine
             else:
                 model_resampler = ImageResampler(modelproj, proj,
@@ -516,8 +507,8 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
                                                  np.arange(data.shape[0], dtype=float),
                                                  np.arange(data.shape[1], dtype=float))
                 data_x_slice, data_y_slice = model_resampler.targetSlice()
-                dprintf(3, "Source %s: resampling into image at %s, %s\n", src.shape.filename, data_x_slice,
-                        data_y_slice)
+                log.log(log_level(3), 'Source %s: resampling into image at %s, %s',
+                        src.shape.filename, data_x_slice, data_y_slice)
                 # skip this source if no overlap
                 if data_x_slice is None or data_y_slice is None:
                     continue
@@ -526,7 +517,7 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
                 print("Warning: model image %s has one or more axes that are not present in the output image:" % src.shape.filename)
                 print("  taking the first plane along (%s)." % (",".join(removed_model_axes)))
             # evaluate convolution kernel for this model scale, if not already cached
-            conv_kernel = conv_kernels.get((modelproj.xscale, modelproj.yscale), None)
+            conv_kernel = conv_kernels.get((modelproj.xscale, modelproj.yscale))
             if conv_kernel is None:
                 box_radius = 5 * (max(gmaj, gmin)) / min(abs(modelproj.xscale), abs(modelproj.yscale))
                 radius = int(round(box_radius))
@@ -546,11 +537,9 @@ def restoreSources(fits_hdu, sources, gmaj, gmin=None, grot=0, freq=None, primar
             # in which case we need to add the same model slice to all N data slices. The loop below puts together a series
             # of index tuples representing each per-slice operation.
             # These two initial slices correspond to the x/y axes. Additional indices will be appended to these in a loop
-            slices0 = [([data_x_slice, data_y_slice], [slice(None), slice(None)])]
             # work out Stokes axis
             sd0 = [data_x_slice, data_y_slice]
             sm0 = [slice(None), slice(None)]
-            slices = []
             slices = [(sd0 + [dst], sm0 + [mst]) for dst, mst in enumerate(model_stp) if mst >= 0]
             # for dst,mst in enumerate(model_stp):
             # if mst >= 0:

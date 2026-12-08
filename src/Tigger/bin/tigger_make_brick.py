@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 
 #
 # % $Id$
@@ -25,7 +24,6 @@
 # or write to the Free Software Foundation, Inc., 
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 import math
 import sys
 from math import cos
@@ -42,12 +40,6 @@ DEG = math.pi / 180
 NATIVE = "Tigger"
 
 def main():
-    import Kittens.utils
-
-    _verbosity = Kittens.utils.verbosity(name="convert-model")
-    dprint = _verbosity.dprint
-    dprintf = _verbosity.dprintf
-
     Tigger.nuke_matplotlib()  # don't let the door hit you in the ass, sucka
 
     from Tigger.Tools import Imaging
@@ -95,6 +87,8 @@ while the brick itself will be added (as a FITS image component), and a new sky 
     parser.set_defaults(freq=None, padding=1, x_offset=0, y_offset=0, subset="all")
 
     (options, rem_args) = parser.parse_args()
+    from Tigger import verbosity
+    verbosity.configure(debug=options.verbose)
 
     # get filenames
     if len(rem_args) == 2:
@@ -134,7 +128,7 @@ while the brick itself will be added (as a FITS image component), and a new sky 
             print("Primary beam expression is standard NEWSTAR cos^6: 'max(cos(65*1e-9*fq*r)**6,.01)'")
         else:
             try:
-                pbfunc = eval("lambda r,fq:" + options.primary_beam)
+                pbfunc = SkyModel.primary_beam_function(options.primary_beam)
             except Exception as err:
                 print("Error parsing primary beam expression %s: %s" % (options.primary_beam, str(err)))
                 sys.exit(1)
@@ -197,7 +191,7 @@ while the brick itself will be added (as a FITS image component), and a new sky 
 
     # remove sources from model if asked to
     if not options.keep_sources:
-        selected = set([src.name for src in sources])
+        selected = {src.name for src in sources}
         sources = [src for src in model.sources if not src.name in selected]
     else:
         sources = model.sources

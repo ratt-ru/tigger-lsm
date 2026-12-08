@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -23,13 +22,10 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
 
 from astropy.wcs.wcs import InvalidTransformError
 import Tigger
-from Tigger import startup_dprint
 
-startup_dprint(1, "start of Coordinates")
 
 import math
 import numpy
@@ -38,15 +34,12 @@ import warnings
 import numpy as np
 from numpy import ndarray, sin, cos, arcsin
 
-startup_dprint(1, "imported numpy")
 
 from astropy.io import fits as pyfits
 
-startup_dprint(1, "imported pyfits")
 
 DEG = math.pi / 180
 
-startup_dprint(1, "importing WCS")
 
 # If we're being imported outside the main app (e.g. a script is trying to read a Tigger model,
 # whether TDL or otherwise), then pylab may be needed by that script for decent God-fearing
@@ -54,7 +47,7 @@ startup_dprint(1, "importing WCS")
 # fails, replace it by dummies.
 if not Tigger.matplotlib_nuked:
     try:
-        import pylab
+        import pylab  # noqa: F401  (imported for its side effects, see above)
     except:
         Tigger.nuke_matplotlib()
 
@@ -68,7 +61,6 @@ from astropy.coordinates import SkyCoord
 from astropy import units as u
 from astropy.wcs import utils
 
-startup_dprint(1, "imported WCS")
 warnings.simplefilter('ignore', category=FITSFixedWarning)
 
 def angular_dist_pos_angle(ra1, dec1, ra2, dec2):
@@ -94,24 +86,6 @@ def angular_dist_pos_angle2(ra1, dec1, ra2, dec2):
     x = cosa * sind0 - sind * cosd0
     y = sina
     z = cosa * cosd0 + sind * sind0
-    print(x, y, z)
-    PA = numpy.arctan2(y, -x)
-    R = numpy.arccos(z)
-
-    return R, PA
-
-
-def angular_dist_pos_angle2(ra1, dec1, ra2, dec2):
-    """Computes the angular distance between the two points on a sphere, and
-    the position angle (North through East) of the direction from 1 to 2."""
-    # I re-derived this from Euler angles, but it seems to be identical to the above
-    ra = ra2 - ra1
-    sind0, sind, cosd0, cosd = sin(dec1), sin(dec2), cos(dec1), cos(dec2)
-    sina, cosa = sin(ra) * cosd, cos(ra) * cosd
-    x = cosa * sind0 - sind * cosd0
-    y = sina
-    z = cosa * cosd0 + sind * sind0
-    print(x, y, z)
     PA = numpy.arctan2(y, -x)
     R = numpy.arccos(z)
     return R, PA
@@ -159,7 +133,7 @@ def radec_string(ra, dec):
     return "%s %s" % (ra_hms_string(ra), dec_sdms_string(dec))
 
 
-class _Projector(object):
+class _Projector:
     """This is an abstract base class for all projection classes below. A projection class can be used to create projector objects for
     conversion between world (ra,dec) and projected (l,m) coordinates.
 
@@ -217,7 +191,8 @@ class _Projector(object):
 def get_wcs_info(hdr):
     naxis = hdr['NAXIS']
     ra_axis = dec_axis = None
-    refpix = [hdr["CRPIX%d" % (iaxis+1)]-1 for iaxis in range(naxis)]
+    # float, so that pixel vectors built by copying refpix can hold fractional coordinates
+    refpix = [float(hdr["CRPIX%d" % (iaxis+1)]) - 1 for iaxis in range(naxis)]
     for iaxis in range(naxis):
         name = hdr.get("CTYPE%d" % (iaxis+1), '').upper()
         if name.startswith("RA"):
@@ -229,7 +204,7 @@ def get_wcs_info(hdr):
     return wcs, refpix, refsky, ra_axis, dec_axis
 
 
-class Projection(object):
+class Projection:
     """Projection is a container for the different projection classes.
     Each Projection class can be used to create a projection object: proj = Proj(ra0,dec0), with lm(ra,dec) and radec(l,m) methods.
     """
@@ -249,14 +224,13 @@ class Projection(object):
                     raise RuntimeError("Missing RA or DEC axis")
                 ra0, dec0 = self.refsky[self.ra_axis], self.refsky[self.dec_axis]
                 self.xpix0, self.ypix0 = self.refpix[self.ra_axis], self.refpix[self.dec_axis]
-                refpix1 = np.array(self.refpix).copy()
-                refpix1[self.ra_axis] += 1
-                refpix1[self.dec_axis] += 1
-                delta = self.wcs.wcs_pix2world([refpix1], 0)[0] - self.refsky
-                self.xscale = -delta[self.ra_axis] * DEG
-                self.yscale = delta[self.dec_axis] * DEG
+                # angular pixel sizes at the reference pixel, from the linear transform (CDELT*PC, or CD):
+                # not from the change in RA per pixel, which is larger by 1/cos(dec)
+                scales = self.wcs.pixel_scale_matrix
+                self.xscale = -scales[self.ra_axis, self.ra_axis] * DEG
+                self.yscale = scales[self.dec_axis, self.dec_axis] * DEG
                 has_projection = True
-            except Exception as exc:
+            except Exception:
                 traceback.print_exc()
                 print("No WCS in FITS file, falling back to pixel coordinates.")
                 ra0 = dec0 = self.xpix0 = self.ypix0 = 0
@@ -277,22 +251,21 @@ class Projection(object):
                 skyvec[self.dec_axis] = dec / DEG
                 pixvec = self.wcs.wcs_world2pix([skyvec], 0)[0]
                 return pixvec[self.ra_axis], pixvec[self.dec_axis]
-            else:
-                if numpy.isscalar(ra):
-                    ra = numpy.array(ra)
-                if numpy.isscalar(dec):
-                    dec = numpy.array(dec)
-                n = max(len(ra), len(dec))
-                skymat = numpy.array([self.refsky for _ in range(n)])
-                skymat[:, self.ra_axis] = ra / DEG
-                skymat[:, self.dec_axis] = dec / DEG
-                ra = skymat[:, self.ra_axis]
-                ra[ra - self.ra0 > 180] -= 360
-                ra[ra - self.ra0 < -180] += 360
-                ## when fed in arrays of ra/dec, wcs.wcs2pix will return a nested list of
-                ## [[l1,m1],[l2,m2],,...]. Convert this to an array and extract columns.
-                lm = self.wcs.wcs_world2pix(skymat, 0)
-                return lm[:, self.ra_axis], lm[:, self.dec_axis]
+            if numpy.isscalar(ra):
+                ra = numpy.array(ra)
+            if numpy.isscalar(dec):
+                dec = numpy.array(dec)
+            n = max(len(ra), len(dec))
+            skymat = numpy.array([self.refsky for _ in range(n)])
+            skymat[:, self.ra_axis] = ra / DEG
+            skymat[:, self.dec_axis] = dec / DEG
+            ra = skymat[:, self.ra_axis]
+            ra[ra - self.ra0 > 180] -= 360
+            ra[ra - self.ra0 < -180] += 360
+            ## when fed in arrays of ra/dec, wcs.wcs2pix will return a nested list of
+            ## [[l1,m1],[l2,m2],,...]. Convert this to an array and extract columns.
+            lm = self.wcs.wcs_world2pix(skymat, 0)
+            return lm[:, self.ra_axis], lm[:, self.dec_axis]
 
         def radec(self, l, m):
             if not self.has_projection():
@@ -325,7 +298,7 @@ class Projection(object):
 
         def offset(self, dra, ddec):
             """ dra and ddec must be in radians """
-            return self.xpix0 + dra / -self.xscale, self.ypix0 + ddec / self.xscale
+            return self.xpix0 + dra / -self.xscale, self.ypix0 + ddec / self.yscale
             # TODO - investigate; old code has 'self.xpix0 - dra...', new code is 'self.xpix0 + dra...'?
             # return self.xpix0 - dra / self.xscale, self.ypix0 + ddec / self.xscale
 
@@ -447,10 +420,9 @@ class Projection(object):
                         invalid_angles = (numpy.any(_check < -90)
                                           or numpy.any(_check > 90))
                     return not invalid_angles
-                elif -90 <= _check <= 90:
+                if -90 <= _check <= 90:
                     return True
-                else:
-                    return False
+                return False
             except:
                 return False
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # % $Id$
 #
@@ -23,17 +22,18 @@
 # or write to the Free Software Foundation, Inc.,
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
-from __future__ import print_function, division, absolute_import
+import logging
 import math
 import re
 import sys
-import traceback
 
 import Tigger.Models.Formats
 from Tigger import Coordinates
 from Tigger.Models import ModelClasses
 from Tigger.Models import SkyModel
-from Tigger.Models.Formats import dprint, dprintf
+from Tigger.verbosity import log_level
+
+log = logging.getLogger(__name__)
 
 DefaultDMSFormat = dict(name=0,
                         ra_h=1, ra_m=2, ra_s=3, dec_d=4, dec_m=5, dec_s=6,
@@ -105,7 +105,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
     'min_extent' is minimal source extent (in radians), above which a source will be treated as a Gaussian rather than a point component.
     """
     srclist = []
-    dprint(1, "importing ASCII DMS file", filename)
+    log.info('importing ASCII DMS file %s', filename)
     # brightest source and its coordinates
     maxbright = 0
     brightest_name = radec0 = None
@@ -113,7 +113,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
     # Get column number associated with field from format dict, as well as the error
     # column number. Returns tuple of indices, with None index indicating no such column
     def get_field(name):
-        return format.get(name, None), format.get(name + "_err", None)
+        return format.get(name), format.get(name + "_err")
 
     # Get column number associated with field from format dict, as well as the error
     # column number. Field is an angle thus will be suffixed with _{rad,d,h,m,s}.
@@ -147,7 +147,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
         if not linenum:
             if not format and line.startswith("#format:"):
                 format = line[len("#format:"):].strip()
-                dprint(1, "file contains format header:", format)
+                log.info('file contains format header: %s', format)
             # set default format
             if format is None:
                 format = DefaultDMSFormatString
@@ -174,12 +174,12 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
             custom_attrs = []
             for name, col in list(format.items()):
                 if name.startswith(":"):
-                    m = re.match("^:(bool|int|float|complex|str):([\w]+)$", name)
+                    m = re.match(r"^:(bool|int|float|complex|str):([\w]+)$", name)
                     if not m:
                         raise TypeError("invalid field specification '%s' in format string" % name)
                     custom_attrs.append((eval(m.group(1)), m.group(2), col))
             # get minimum necessary fields from format
-            name_field = format.get('name', None)
+            name_field = format.get('name')
             # flux
             i_field, i_err_field = get_field("i")
             if i_field is None:
@@ -195,27 +195,27 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
             # polarization as QUV
             quv_fields = [get_field(x) for x in ['q', 'u', 'v']]
             # linear polarization as fraction and angle
-            polfrac_field = format.get('pol_frac', None)
+            polfrac_field = format.get('pol_frac')
             if polfrac_field is not None:
-                polpa_field, polpa_scale = format.get('pol_pa_d', None), (math.pi / 180)
+                polpa_field, polpa_scale = format.get('pol_pa_d'), (math.pi / 180)
                 if not polpa_field is not None:
-                    polpa_field, polpa_scale = format.get('pol_pa_rad', None), 1
+                    polpa_field, polpa_scale = format.get('pol_pa_rad'), 1
             # fields for extent parameters
             extent_fields = [get_ang_field(x, ANGULAR_UNITS) for x in ('emaj', 'emin', 'pa')]
             # all three must be present, else ignore
             if any([x[0] is None for x in extent_fields]):
                 extent_fields = None
             # fields for reference freq and RM and SpI
-            freq0_field = format.get('freq0', None)
+            freq0_field = format.get('freq0')
             rm_field, rm_err_field = get_field('rm')
             spi_fields = [get_field('spi')] + [get_field('spi%d' % i) for i in range(2, 10)]
-            tags_slice = format.get('tags', None)
+            tags_slice = format.get('tags')
         # now go on to process the line
         linenum += 1
         try:
             # strip whitespace
             line = line.strip()
-            dprintf(4, "%s:%d: read line '%s'\n", filename, linenum, line)
+            log.log(log_level(4), "%s:%d: read line '%s'", filename, linenum, line)
             # skip empty or commented lines
             if not line or line[0] == '#':
                 continue
@@ -256,8 +256,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
                     # initialise from first source with a reference frequency
                     if freq0 is None:
                         freq0 = f0
-                        dprint(0, "Set default freq0 to %s "
-                                  "from source on line %s." % (f0, linenum))
+                        log.info('Set default freq0 to %s from source on line %s.', f0, linenum)
 
                 except IndexError:
                     f0 = None
@@ -291,7 +290,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
             else:
                 spi = [getval(x) for x, xerr in spi_fields]
                 spi_err = [getval(xerr) for x, xerr in spi_fields]
-                dprint(4, name, "spi is", spi, "err is", spi_err)
+                log.log(log_level(4), '%s spi is %s err is %s', name, spi, spi_err)
                 # if any higher-order spectral terms are specified, include them here but trim off all trailing zeroes
                 while spi and not spi[-1]:
                     del spi[-1]
@@ -346,7 +345,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
                         tagdict[tagname] = value
             # OK, now form up the source object
             # now create a source object
-            dprint(3, name, ra, dec, i, q, u, v)
+            log.log(log_level(3), '%s %s %s %s %s %s %s', name, ra, dec, i, q, u, v)
             src = SkyModel.Source(name, pos, flux, shape=shape, spectrum=spectrum, **tagdict)
             # get custom attributes
             for type_, attr, column in custom_attrs:
@@ -361,10 +360,10 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
                 brightest_name = src.name
                 radec0 = ra, dec
         except:
-            dprintf(0, "%s:%d: %s, skipping\n", filename, linenum, str(sys.exc_info()[1]))
+            log.info('%s:%d: %s, skipping', filename, linenum, str(sys.exc_info()[1]))
             if verbose:
                 raise
-    dprintf(2, "imported %d sources from file %s\n", len(srclist), filename)
+    log.debug('imported %d sources from file %s', len(srclist), filename)
     # create model
     model = ModelClasses.SkyModel(*srclist)
     if freq0 is not None:
@@ -373,7 +372,7 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
     model.setAttribute("ASCII_Format", format_str)
     # setup model center
     if center_on_brightest and radec0:
-        dprintf(2, "brightest source is %s (%g Jy) at %f,%f\n", brightest_name, maxbright, *radec0)
+        log.debug('brightest source is %s (%g Jy) at %f,%f', brightest_name, maxbright, *radec0)
         model.setFieldCenter(*radec0)
     # setup radial distances
     projection = Coordinates.Projection.SinWCS(*model.fieldCenter())
@@ -389,14 +388,15 @@ def save(model, filename, sources=None, format=None, **kw):
     """
     if sources is None:
         sources = model.sources
-    dprintf(2, "writing %d model sources to text file %s\n", len(sources), filename)
+    log.debug('writing %d model sources to text file %s', len(sources), filename)
     # create catalog parser based on either specified format, or the model format, or the default format
-    format_str = format or getattr(model, 'ASCII_Format', DefaultDMSFormatString)
-    dprint(2, "format string is", format_str)
+    # (models loaded from other text formats, e.g. PyBDSM gaul files, carry an empty ASCII_Format)
+    format_str = format or getattr(model, 'ASCII_Format', None) or DefaultDMSFormatString
+    log.debug('format string is %s', format_str)
     # convert this into format dict
     fields = [[field, i] for i, field in enumerate(format_str.split())]
     if not fields:
-        raise ValueError("illegal format string '%s'" % format)
+        raise ValueError("illegal format string '%s'" % format_str)
     # last fieldname can end with ... ("tags..."), so strip it
     if fields[-1][0].endswith('...'):
         fields[-1][0] = fields[-1][0][:-3]
@@ -404,31 +404,31 @@ def save(model, filename, sources=None, format=None, **kw):
     format = dict(fields)
     nfields = len(fields)
     # get minimum necessary fields from format
-    name_field = format.get('name', None)
+    name_field = format.get('name')
     # main RA field
     ra_rad_field, ra_d_field, ra_h_field, ra_m_field, ra_s_field = \
-        [format.get(x, None) for x in ('ra_rad', 'ra_d', 'ra_h', 'ra_m', 'ra_s')]
+        [format.get(x) for x in ('ra_rad', 'ra_d', 'ra_h', 'ra_m', 'ra_s')]
     dec_rad_field, dec_d_field, dec_m_field, dec_s_field = \
-        [format.get(x, None) for x in ('dec_rad', 'dec_d', 'dec_m', 'dec_s')]
+        [format.get(x) for x in ('dec_rad', 'dec_d', 'dec_m', 'dec_s')]
     if ra_h_field is not None:
         ra_scale = 15
         ra_d_field = ra_h_field
     else:
         ra_scale = 1
     # fields for reference freq and RM and SpI
-    freq0_field = format.get('freq0', None)
-    rm_field = format.get('rm', None)
-    spi_field = format.get('spi', None)
-    tags_field = format.get('tags', None)
+    freq0_field = format.get('freq0')
+    rm_field = format.get('rm')
+    spi_field = format.get('spi')
+    tags_field = format.get('tags')
     # open file
-    ff = open(filename, mode="wt")
+    ff = open(filename, mode="w")
     ff.write("#format: %s\n" % format_str)
     # write sources
     nsrc = 0
     for src in sources:
         # only write points and gaussians
         if src.shape is not None and not isinstance(src.shape, ModelClasses.Gaussian):
-            dprint(3, "skipping source '%s': non-supported type '%s'" % (src.name, src.shape.typecode))
+            log.log(log_level(3), "skipping source '%s': non-supported type '%s'", src.name, src.shape.typecode)
             continue
         # prepare field values
         fval = ['0'] * nfields
@@ -512,7 +512,7 @@ def save(model, filename, sources=None, format=None, **kw):
         nsrc += 1
 
     ff.close()
-    dprintf(1, "wrote %d sources to file %s\n", nsrc, filename)
+    log.info('wrote %d sources to file %s', nsrc, filename)
 
 
 Tigger.Models.Formats.registerFormat("ASCII", load, "ASCII table", (".txt", ".lsm"), export_func=save)

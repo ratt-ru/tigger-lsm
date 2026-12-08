@@ -1,39 +1,137 @@
-[tool.poetry]
+[project]
 name = "astro-tigger-lsm"
-version = "1.8.0"
+dynamic = ["version"]
 description = "Python libraries and command-line tools for manipulating Tigger LSMs"
-authors = ["Oleg Smirnov <osmirnov@gmail.com>"]
+authors = [
+    {name = "Oleg Smirnov", email = "osmirnov@gmail.com"},
+]
+license = "GPL-2.0-or-later"
 readme = "README.rst"
-packages = [
-    {include = "Tigger"},
+requires-python = ">=3.9"
+keywords = ["radio astronomy", "sky model", "LSM", "Tigger", "MeqTrees"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
+dependencies = [
+    "numpy",
+    "scipy",
+    "astropy>=5",
 ]
 
+[project.optional-dependencies]
+# FITS primary beams in tigger-convert (--primary-beam with .fits patterns)
+beams = ["meqtrees-cattery>=1.7.9,<2"]
+# casacore measures/tables in tigger-convert (--center/--recenter REF,C1,C2 and --pa-from-ms)
+casacore = ["python-casacore"]
 
-[tool.poetry.dependencies]
-python = "^3.9"
-astro-kittens = "^1.4.6"
-numpy = "*"
-scipy = "*"
-astropy = ">=5"
-future = "*"
-python-casacore = "*"
-meqtrees-cattery = "^1.7.9"
-
-[tool.poetry.scripts]
+[project.scripts]
 tigger-convert = "Tigger.bin.tigger_convert:main"
 tigger-tag = "Tigger.bin.tigger_tag:main"
 tigger-restore = "Tigger.bin.tigger_restore:main"
 tigger-make-brick = "Tigger.bin.tigger_make_brick:main"
 
-
-[tool.poetry.group.tests]
-optional = true
-[tool.poetry.group.tests.dependencies]
-pytest = "^7.1.3"
-flake8 = "*"
-
-
+[project.urls]
+Homepage = "https://github.com/ratt-ru/tigger-lsm"
+Repository = "https://github.com/ratt-ru/tigger-lsm"
+"Issue Tracker" = "https://github.com/ratt-ru/tigger-lsm/issues"
+Changelog = "https://github.com/ratt-ru/tigger-lsm/blob/master/CHANGELOG.rst"
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+# Single source of truth for the version: Tigger.__version__.
+[tool.hatch.version]
+path = "src/Tigger/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/Tigger"]
+
+[tool.hatch.build.targets.sdist]
+# Anchor patterns to the repo root (leading "/"); unanchored names match at any
+# depth (gitignore semantics) and would pull in files from .venv and the like.
+include = [
+    "/src/Tigger",
+    "/test",
+    "/README.rst",
+    "/CHANGELOG.rst",
+]
+
+[dependency-groups]
+ruff = [
+    "ruff>=0.12",
+]
+tests = [
+    "pytest>=7.1.3",
+    "pytest-cov>=5.0",
+    {include-group = "ruff"},
+]
+dev = [
+    {include-group = "tests"},
+]
+
+[tool.uv]
+# `uv sync` / `uv run` install the dev group by default; extras stay opt-in
+# (`uv sync --extra beams --extra casacore`).
+default-groups = ["dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+filterwarnings = [
+    # the test images' headers have quirks astropy reports on every read
+    "ignore::astropy.wcs.FITSFixedWarning",
+]
+
+# `uv run pytest --cov` for a coverage report. The CLI tests run the console
+# scripts as subprocesses; patch=subprocess makes coverage follow them.
+[tool.coverage.run]
+source = ["Tigger"]
+patch = ["subprocess"]
+branch = true
+# MeqTrees plugin: imports Timba, which is only available inside a MeqTrees installation
+omit = ["*/Tigger/SiameseInterface.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 127
+target-version = "py39"
+src = ["src", "test"]
+
+# `select`, not `extend-select`: this list is the whole ruleset, stated outright
+# rather than inherited from whatever ruff enables by default, so that a ruff
+# release cannot turn an untouched master red. The code passes all of it.
+[tool.ruff.lint]
+select = [
+    "F",     # pyflakes -- undefined names, unused imports/variables
+    "E9",    # syntax / IO errors
+    "W1",    # tab indentation
+    "W6",    # invalid escape sequences
+    "G",     # logging call format (lazy % args, no f-strings)
+    "LOG",   # logging misuse
+    "RSE",   # `raise X` not `raise X()`
+    "T10",   # stray debugger imports
+    "YTT",   # sys.version misuse
+]
+
+# Families deliberately NOT selected yet; opt one in by moving it up and
+# clearing its findings (count at the time of writing in brackets):
+#
+#   E4/E7  import placement, lambdas, comparisons  [8 / 67]
+#   W2     trailing whitespace                     [55]
+#   I      isort                                   [25]
+#   C4     comprehension rewrites                  [37]
+#   UP     pyupgrade, mostly %-format strings      [203]
+#   B      flake8-bugbear                          [5]
+#   SIM    simplifications                         [27]
+#   ISC    implicit string concatenation           [10]
+#   EXE    shebang / executable bit                [4]
+#   PGH    blanket noqa / type: ignore             [1]
+
+[tool.ruff.lint.per-file-ignores]
+# public re-exports: Tigger.load, Tigger.save, Tigger.listFormats
+"src/Tigger/__init__.py" = ["F401"]

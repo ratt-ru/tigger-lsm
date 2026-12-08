@@ -14,28 +14,21 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ ubuntu-20.04, ubuntu-22.04 ]
-        python-version: ["3.9", "3.10", "3.11", "3.12"]  
+        os: [ ubuntu-22.04, ubuntu-24.04 ]
+        python-version: ["3.9", "3.10", "3.11", "3.12"]
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v1
+      uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
-    # - name: Install Poetry
-    #   uses: snok/install-poetry@v1
-    #   with:
-    #     version: 1.4.0
-    #     virtualenvs-create: true
-    #     installer-parallel: false
     - name: Install package
       run: |
-          pip install -e .
-          pip install pytest flake8
-    - name: Lint with flake8
+          pip install -e . pytest ruff
+    - name: Lint with ruff (ruleset in pyproject.toml)
       run: |
-        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+        ruff check
     - name: Run tests
       run: |
-        pytest test
+        pytest
