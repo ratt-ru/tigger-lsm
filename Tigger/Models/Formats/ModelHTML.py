@@ -24,6 +24,8 @@
 # 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 from __future__ import print_function, division, absolute_import
+import ast
+import math
 import time
 import traceback
 from html.parser import HTMLParser
@@ -37,6 +39,59 @@ dprintf = _verbosity.dprintf
 from Tigger.Models import ModelClasses
 
 DefaultExtension = "lsm.html"
+
+# NumPy scalar types whose repr() can appear in an inline value (NumPy 2 writes
+# e.g. "np.float64(1.5)"), mapped to the builtin type they are read back as.
+_NUMPY_SCALARS = dict(float64=float, float32=float, float16=float, longdouble=float,
+                      int64=int, int32=int, int16=int, int8=int,
+                      uint64=int, uint32=int, uint16=int, uint8=int,
+                      complex128=complex, complex64=complex, bool_=bool, str_=str)
+_NUMPY_CONSTANTS = dict(True_=True, False_=False, nan=math.nan, inf=math.inf)
+_NAMES = dict(nan=math.nan, inf=math.inf)
+
+
+def _literal(node):
+    """Evaluates one node of a parsed inline value, accepting only literals."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name) and node.id in _NAMES:
+        return _NAMES[node.id]
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        value = _literal(node.operand)
+        if isinstance(value, (int, float, complex)) and not isinstance(value, bool):
+            return +value if isinstance(node.op, ast.UAdd) else -value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
+        # complex numbers as repr() writes them: (1+2j), (-0-1j)
+        left, right = _literal(node.left), _literal(node.right)
+        if (isinstance(left, (int, float)) and not isinstance(left, bool)
+                and isinstance(right, complex)):
+            return left + right if isinstance(node.op, ast.Add) else left - right
+    if isinstance(node, ast.Tuple):
+        return tuple(_literal(elt) for elt in node.elts)
+    if isinstance(node, ast.List):
+        return [_literal(elt) for elt in node.elts]
+    if isinstance(node, ast.Set):
+        return set(_literal(elt) for elt in node.elts)
+    if isinstance(node, ast.Dict) and None not in node.keys:
+        return {_literal(key): _literal(value) for key, value in zip(node.keys, node.values)}
+    if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+            and node.value.id in ("np", "numpy") and node.attr in _NUMPY_CONSTANTS):
+        return _NUMPY_CONSTANTS[node.attr]
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name) and node.func.value.id in ("np", "numpy")
+            and node.func.attr in _NUMPY_SCALARS and len(node.args) == 1 and not node.keywords):
+        return _NUMPY_SCALARS[node.func.attr](_literal(node.args[0]))
+    raise ValueError("unsupported inline value: %s" % ast.dump(node))
+
+
+def parse_value(text):
+    """Parses an inline mdlval without executing it.
+
+    Accepts the Python literals that renderAttrMarkup() writes with repr(), the
+    names nan and inf, and NumPy scalar reprs such as np.float64(1.5). Anything
+    else (other names, calls, attribute lookups, operators) raises ValueError.
+    """
+    return _literal(ast.parse(text.strip(), mode="eval").body)
 
 
 def save(model, filename, sources=None, **kw):
@@ -131,7 +186,7 @@ class ModelIndexParser(HTMLParser):
         # see if object value is inlined
         if mdlval is not None:
             try:
-                obj = typeobj(eval(mdlval))
+                obj = typeobj(parse_value(mdlval))
             except:
                 traceback.print_exc()
                 dprintf(3, "WARNING: failed to create object of type %s from string value '%s', ignoring\n", mdltype,
