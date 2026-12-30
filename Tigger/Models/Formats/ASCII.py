@@ -29,6 +29,8 @@ import re
 import sys
 import traceback
 
+import numpy
+
 import Tigger.Models.Formats
 from Tigger import Coordinates
 from Tigger.Models import ModelClasses
@@ -383,15 +385,52 @@ def load(filename, format=None, freq0=None, center_on_brightest=False, min_exten
     return model
 
 
+def _plain(value):
+    """Converts a NumPy scalar to the matching Python type. Other values are returned as they are."""
+    return value.item() if isinstance(value, numpy.generic) else value
+
+
+def _repr(value):
+    """Like repr(), but NumPy scalars are written as plain numbers (NumPy 2 gives them a repr like 'np.float64(1.0)')"""
+    return repr(_plain(value))
+
+
+def _spi_terms(src):
+    """Returns list of spectral index terms of a source (empty if there is no spectrum)"""
+    spi = getattr(getattr(src, 'spectrum', None), 'spi', None)
+    if spi is None:
+        return []
+    return list(spi) if isinstance(spi, (list, tuple, numpy.ndarray)) else [spi]
+
+
+def _spi_field(term):
+    """Returns name of the field for spectral index term number 'term', counting from 0: spi, spi2, spi3, ..."""
+    return 'spi%d' % (term + 1) if term else 'spi'
+
+
 def save(model, filename, sources=None, format=None, **kw):
     """
-    Exports model to a text file
+    Exports model to a text file.
+    If 'format' is not given and the model has spectra with more terms than there are spi columns,
+    the columns spi2, spi3, ... are added as needed. An explicit 'format' is used as is.
     """
     if sources is None:
         sources = model.sources
     dprintf(2, "writing %d model sources to text file %s\n", len(sources), filename)
     # create catalog parser based on either specified format, or the model format, or the default format
-    format_str = format or getattr(model, 'ASCII_Format', DefaultDMSFormatString)
+    format_str = format or getattr(model, 'ASCII_Format', None) or DefaultDMSFormatString
+    # make sure there are enough columns for all spectral index terms
+    names = format_str.split()
+    if 'spi' in names:
+        nterms = max([len(_spi_terms(src)) for src in sources] or [0])
+        missing = [_spi_field(i) for i in range(1, nterms) if _spi_field(i) not in names]
+        if missing and format:
+            dprintf(0, "format has no fields %s, higher-order spectral terms will not be saved\n", ", ".join(missing))
+        elif missing:
+            # insert after the last spi column that is there
+            pos = max(names.index(_spi_field(i)) for i in range(nterms) if _spi_field(i) in names) + 1
+            names[pos:pos] = missing
+            format_str = " ".join(names)
     dprint(2, "format string is", format_str)
     # convert this into format dict
     fields = [[field, i] for i, field in enumerate(format_str.split())]
@@ -418,7 +457,6 @@ def save(model, filename, sources=None, format=None, **kw):
     # fields for reference freq and RM and SpI
     freq0_field = format.get('freq0', None)
     rm_field = format.get('rm', None)
-    spi_field = format.get('spi', None)
     tags_field = format.get('tags', None)
     # open file
     ff = open(filename, mode="wt")
@@ -439,44 +477,44 @@ def save(model, filename, sources=None, format=None, **kw):
         ra, dec = src.pos.ra, src.pos.dec
         # RA in radians
         if ra_rad_field is not None:
-            fval[ra_rad_field] = repr(ra)
+            fval[ra_rad_field] = _repr(ra)
         ra /= ra_scale
         # RA in h/m/s or d/m/s
         if ra_m_field is not None:
             ra, ram, ras = src.pos.ra_hms_static(ra, scale=180, prec=1e-4)
-            fval[ra_m_field] = repr(ram)
+            fval[ra_m_field] = _repr(ram)
             if ra_s_field is not None:
-                fval[ra_s_field] = repr(ras)
+                fval[ra_s_field] = _repr(ras)
             if ra_d_field is not None:
-                fval[ra_d_field] = repr(ra)
+                fval[ra_d_field] = _repr(ra)
         elif ra_d_field is not None:
-            fval[ra_d_field] = repr(ra * 180 / math.pi)
+            fval[ra_d_field] = _repr(ra * 180 / math.pi)
         # position: Dec
         if dec_rad_field is not None:
-            fval[dec_rad_field] = repr(dec)
+            fval[dec_rad_field] = _repr(dec)
         if dec_m_field is not None:
             dsign, decd, decm, decs = src.pos.dec_sdms()
-            fval[dec_m_field] = repr(decm)
+            fval[dec_m_field] = _repr(decm)
             if dec_s_field is not None:
-                fval[dec_s_field] = repr(decs)
+                fval[dec_s_field] = _repr(decs)
             if dec_d_field is not None:
-                fval[dec_d_field] = dsign + repr(decd)
+                fval[dec_d_field] = dsign + _repr(decd)
         elif dec_d_field is not None:
-            fval[dec_d_field] = repr(dec * 180 / math.pi)
+            fval[dec_d_field] = _repr(dec * 180 / math.pi)
         # fluxes
         for stokes in "IQUV":
             field = format.get(stokes.lower())
             if field is not None:
-                fval[field] = repr(getattr(src.flux, stokes, 0))
+                fval[field] = _repr(getattr(src.flux, stokes, 0))
         # fractional polarization
         if 'pol_frac' in format:
             i, q, u = [getattr(src.flux, stokes, 0) for stokes in "IQU"]
-            fval[format['pol_frac']] = repr(math.sqrt(q * q + u * u) / i)
+            fval[format['pol_frac']] = _repr(math.sqrt(q * q + u * u) / i)
             pa = math.atan2(u, q) / 2
             for field, scale in ('pol_pa_rad', 1.), ('pol_pa_d', DEG):
                 ifield = format.get(field)
                 if ifield is not None:
-                    fval[ifield] = repr(pa / scale)
+                    fval[ifield] = _repr(pa / scale)
         # shape
         if src.shape:
             for parm, sparm in ("emaj", "ex"), ("emin", "ey"), ("pa", "pa"):
@@ -484,19 +522,22 @@ def save(model, filename, sources=None, format=None, **kw):
                 parm + '_s', DEG / 3600):
                     ifield = format.get(field.lower())
                     if ifield is not None:
-                        fval[ifield] = repr(getattr(src.shape, sparm, 0) / scale)
+                        fval[ifield] = _repr(getattr(src.shape, sparm, 0) / scale)
         # RM, spi, freq0
         if freq0_field is not None:
             freq0 = (src.spectrum and getattr(src.spectrum, 'freq0', None)) or getattr(src.flux, 'freq0', 0)
-            fval[freq0_field] = repr(freq0)
+            fval[freq0_field] = _repr(freq0)
         if rm_field is not None:
-            fval[rm_field] = repr(getattr(src.flux, 'rm', 0))
-        if spi_field is not None and hasattr(src, 'spectrum'):
-            fval[spi_field] = repr(getattr(src.spectrum, 'spi', 0))
+            fval[rm_field] = _repr(getattr(src.flux, 'rm', 0))
+        for i, spi in enumerate(_spi_terms(src)):
+            spi_field = format.get(_spi_field(i), None)
+            if spi_field is not None:
+                fval[spi_field] = _repr(spi)
         # tags
         if tags_field is not None:
             outtags = []
             for tag, value in src.getTags():
+                value = _plain(value)
                 if isinstance(value, str):
                     outtags.append("%s=\"%s\"" % (tag, value))
                 elif isinstance(value, bool):
@@ -505,7 +546,7 @@ def save(model, filename, sources=None, format=None, **kw):
                     else:
                         outtags.append("-" + tag)
                 elif isinstance(value, (int, float)):
-                    outtags.append("%s=%s" % (tag, repr(value)))
+                    outtags.append("%s=%s" % (tag, _repr(value)))
             fval[tags_field] = ",".join(outtags)
         # write the line
         ff.write(" ".join(fval) + "\n")
