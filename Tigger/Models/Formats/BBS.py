@@ -28,6 +28,8 @@ import math
 import re
 import sys
 
+import numpy
+
 import Tigger.Models.Formats
 from Tigger import Coordinates
 from Tigger.Models import ModelClasses
@@ -41,7 +43,33 @@ format. For details, please refer to
 http://www.lofar.org/operations/doku.php?id=engineering:software:tools:makesourcedb#format_string
 or
 http://www.lofar.org/operations/doku.php?id=engineering:software:tools:bbs#creating_a_catalog_file
+
+MajorAxis and MinorAxis are in arcseconds, and Orientation is in degrees.
+
+The spectral index is given as a list, SpectralIndex='[c0, c1, ...]', or in older files as the separate
+fields SpectralIndex:0, SpectralIndex:1, ... Its terms are defined with a base-10 logarithm:
+    I(v) = I(v0) * (v/v0) ** (c0 + c1*log10(v/v0) + c2*log10(v/v0)**2 + ...)
+whereas ModelClasses.SpectralIndex uses the natural logarithm.
 """
+
+DEG = math.pi / 180
+ARCSEC = DEG / 3600
+
+DefaultFormatString = "Name, Type, Patch, Ra, Dec, I, Q, U, V, ReferenceFrequency, SpectralIndex='[]', MajorAxis, MinorAxis, Orientation"
+
+
+def _spi_to_bbs(spi):
+    """Converts ModelClasses.SpectralIndex.spi (a number or a list) to a list of BBS terms"""
+    terms = spi if isinstance(spi, (list, tuple, numpy.ndarray)) else [spi]
+    return [float(x) * math.log(10) ** i for i, x in enumerate(terms)]
+
+
+def _spi_from_bbs(terms):
+    """Inverse of _spi_to_bbs. Trailing zeroes are dropped, and a single term is returned as a number."""
+    spi = [x / math.log(10) ** i for i, x in enumerate(terms)]
+    while len(spi) > 1 and not spi[-1]:
+        del spi[-1]
+    return spi[0] if len(spi) == 1 else spi
 
 
 class CatalogLine(object):
@@ -136,14 +164,43 @@ class CatalogParser(object):
         # split using separators, quit when no more separators
         fields = []
         for sep in self.separators:
-            ff = line.split(sep, 1)
+            # a [list] is a single value, even if it contains separators
+            match = re.match(r"\s*\[[^\]]*\]", line)
+            start = match.end() if match else 0
+            ff = line[start:].split(sep, 1)
             if len(ff) < 2:
                 break
+            ff[0] = line[:start] + ff[0]
             fields.append(ff[0])
             line = ff[1]
         fields.append(line)
         dprint(4, "line %d: " % linenum, fields)
         return CatalogLine(self, fields)
+
+    def getSpectralIndex(self, catline):
+        """Returns list of the spectral index terms of a CatalogLine, or None if it has none"""
+        if self.defines('SpectralIndex'):
+            value = catline.SpectralIndex.strip().strip('[]')
+            if not value.strip():
+                return None
+            terms = value.split(',')
+        elif self.defines('SpectralIndex:0'):
+            terms = []
+            while self.defines('SpectralIndex:%d' % len(terms)):
+                terms.append(getattr(catline, 'SpectralIndex:%d' % len(terms)))
+        else:
+            return None
+        return [float(x.strip() or '0') for x in terms]
+
+    def putSpectralIndex(self, catline, terms):
+        """Inverse of getSpectralIndex. Terms that the format has no field for are left out."""
+        if self.defines('SpectralIndex'):
+            catline.SpectralIndex = "[%s]" % ", ".join([str(x) for x in terms])
+        else:
+            terms = [x for i, x in enumerate(terms) if self.defines('SpectralIndex:%d' % i)]
+            catline.SpectralIndexDegree = str(max(len(terms) - 1, 0))
+            for i, x in enumerate(terms):
+                setattr(catline, 'SpectralIndex:%d' % i, str(x))
 
     def newline(self):
         return CatalogLine(self)
@@ -270,15 +327,20 @@ def load(filename, freq0=None, center_on_brightest=False, **kw):
             else:
                 flux = ModelClasses.Polarization(i, q, u, v)
             # see if we have a spectral index
-            if f0 is not None and hasattr(catline, 'SpectralIndex:0'):
-                spectrum = ModelClasses.SpectralIndex(float(getattr(catline, 'SpectralIndex:0') or '0'), f0)
+            spi = parser.getSpectralIndex(catline)
+            if f0 is not None and spi is not None:
+                spectrum = ModelClasses.SpectralIndex(_spi_from_bbs(spi), f0)
+                if getattr(catline, 'LogarithmicSI', '').lower() in ('false', 'f', '0'):
+                    dprintf(0, "%s:%d: LogarithmicSI=false is not supported, ignoring the spectral index of %s\n",
+                            filename, linenum, name)
+                    spectrum = None
             else:
                 spectrum = None
             # see if we have extent parameters
             if stype == "GAUSSIAN":
-                ex = float(getattr(catline, "MajorAxis", "0") or "0")
-                ey = float(getattr(catline, "MinorAxis", "0") or "0")
-                pa = float(getattr(catline, "Orientation", "0") or "0")
+                ex = float(getattr(catline, "MajorAxis", "0") or "0") * ARCSEC
+                ey = float(getattr(catline, "MinorAxis", "0") or "0") * ARCSEC
+                pa = float(getattr(catline, "Orientation", "0") or "0") * DEG
                 shape = ModelClasses.Gaussian(ex, ey, pa)
             else:
                 shape = None
@@ -327,15 +389,28 @@ def load(filename, freq0=None, center_on_brightest=False, **kw):
 
 
 def save(model, filename, sources=None, format=None, **kw):
-    """Exports model to a BBS catalog file"""
+    """Exports model to a BBS catalog file.
+    If 'format' is not given and the model has spectra with more terms than there are SpectralIndex:i
+    fields, fields are added as needed. An explicit 'format' is used as is.
+    """
     if sources is None:
         sources = model.sources
     dprintf(2, "writing %d model sources to BBS file %s\n", len(sources), filename)
     # create catalog parser based on either specified format, or the model format, or the default format
-    format = format or getattr(model, 'BBS_Format',
-                               "Name, Type, Patch, Ra, Dec, I, Q, U, V, ReferenceFrequency, SpectralIndexDegree='0', SpectralIndex:0='0.0', MajorAxis, MinorAxis, Orientation")
+    explicit_format = bool(format)
+    format = format or getattr(model, 'BBS_Format', None) or DefaultFormatString
     dprint(2, "format string is", format)
     parser = CatalogParser(format)
+    # make sure there are enough fields for all spectral index terms
+    spectra = [_spi_to_bbs(src.spectrum.spi) for src in sources if isinstance(src.spectrum, ModelClasses.SpectralIndex)]
+    if parser.defines('SpectralIndex:0') and not parser.defines('SpectralIndex'):
+        nterms = max([len(terms) for terms in spectra] or [0])
+        missing = ['SpectralIndex:%d' % i for i in range(nterms) if not parser.defines('SpectralIndex:%d' % i)]
+        if missing and explicit_format:
+            dprintf(0, "format has no fields %s, higher-order spectral terms will not be saved\n", ", ".join(missing))
+        elif missing:
+            format = ", ".join([format] + missing)
+            parser = CatalogParser(format)
     # check for mandatory fields
     for field in "Name", "Type":
         if not parser.defines(field):
@@ -380,15 +455,14 @@ def save(model, filename, sources=None, format=None, **kw):
             setattr(catline, 'ReferenceFrequency', str(freq0))
         # RM, spi
         if isinstance(src.spectrum, ModelClasses.SpectralIndex):
-            setattr(catline, 'SpectralIndexDegree', '0')
-            setattr(catline, 'SpectralIndex:0', str(src.spectrum.spi))
+            parser.putSpectralIndex(catline, _spi_to_bbs(src.spectrum.spi))
         if isinstance(src.flux, ModelClasses.PolarizationWithRM):
             setattr(catline, 'RotationMeasure', str(src.flux.rm))
         # shape
         if isinstance(src.shape, ModelClasses.Gaussian):
-            setattr(catline, 'MajorAxis', src.shape.ex)
-            setattr(catline, 'MinorAxis', src.shape.ey)
-            setattr(catline, 'Orientation', src.shape.pa)
+            setattr(catline, 'MajorAxis', str(src.shape.ex / ARCSEC))
+            setattr(catline, 'MinorAxis', str(src.shape.ey / ARCSEC))
+            setattr(catline, 'Orientation', str(src.shape.pa / DEG))
         # write line
         ff.write(catline.makeStr() + "\n")
         nsrc += 1
